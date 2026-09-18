@@ -70,6 +70,11 @@ const sidebar: SidebarsConfig = {
               id: 'sdks/android/apis/components/user-profile',
               label: 'UserProfile',
             },
+            {
+              type: 'doc',
+              id: 'sdks/android/apis/components/change-credential',
+              label: 'ChangeCredential',
+            },
           ],
         },
       ],
