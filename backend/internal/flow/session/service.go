@@ -697,6 +697,56 @@ func (s *service) DetachApplication(ctx context.Context, appID string) error {
 	return nil
 }
 
+// listLiveBySubject returns one page of the subject's live SSO sessions at now, most recently active first,
+// each with the applications that have joined it. A non-nil ouID keeps only the sessions with an application
+// signed in under that organization unit, and only those participants. The sessions carry the handle, so
+// callers must never expose it.
+func (s *service) listLiveBySubject(ctx context.Context, subjectID string, ouID *string, now time.Time,
+	limit, offset int) (*sessionPage, error) {
+	total, err := s.store.CountLiveBySubject(ctx, subjectID, ouID, now)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count sessions by subject: %w", err)
+	}
+	if offset >= total {
+		return &sessionPage{Sessions: []sessionDetail{}, TotalResults: total}, nil
+	}
+	sessions, err := s.store.ListLiveBySubject(ctx, subjectID, ouID, now, limit, offset)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list sessions by subject: %w", err)
+	}
+	return s.page(ctx, sessions, total, ouID)
+}
+
+// listLiveByApp returns one page of the live SSO sessions at now that the application has joined, most
+// recently active first, each with the applications that have joined it. A non-nil ouID keeps only the
+// sessions the application joined under that organization unit, and only the participants signed in under it.
+func (s *service) listLiveByApp(ctx context.Context, appID string, ouID *string, now time.Time,
+	limit, offset int) (*sessionPage, error) {
+	total, err := s.store.CountLiveByApp(ctx, appID, ouID, now)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count sessions by application: %w", err)
+	}
+	if offset >= total {
+		return &sessionPage{Sessions: []sessionDetail{}, TotalResults: total}, nil
+	}
+	sessions, err := s.store.ListLiveByApp(ctx, appID, ouID, now, limit, offset)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list sessions by application: %w", err)
+	}
+	return s.page(ctx, sessions, total, ouID)
+}
+
+// getSubjectParticipantByTokenFamily returns the participant of one of the subject's SSO sessions that holds
+// the token family, or nil when none does.
+func (s *service) getSubjectParticipantByTokenFamily(ctx context.Context, subjectID, tokenFamilyID string) (
+	*Participant, error) {
+	participant, err := s.store.GetSubjectParticipantByTokenFamily(ctx, subjectID, tokenFamilyID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get participant by token family: %w", err)
+	}
+	return participant, nil
+}
+
 // revokeFamilies revokes each participant's token family, so signing out drops all of the login's
 // grants. It is a no-op when no revoker is wired; the revoker skips an empty tfid.
 func (s *service) revokeFamilies(ctx context.Context, participants []Participant) error {
@@ -732,6 +782,32 @@ func (s *service) participantsForTermination(ctx context.Context, sessions []Ses
 		grouped[p.SessionID] = append(grouped[p.SessionID], p)
 	}
 	return grouped
+}
+
+// page attaches the participants to a page of sessions, reading them for the whole page in one query. A
+// non-nil ouID keeps only the participants signed in under that organization unit.
+func (s *service) page(ctx context.Context, sessions []Session, total int, ouID *string) (*sessionPage, error) {
+	sessionIDs := make([]string, 0, len(sessions))
+	for _, sess := range sessions {
+		sessionIDs = append(sessionIDs, sess.SessionID)
+	}
+	participants, err := s.store.ListBySessionIDs(ctx, sessionIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list session participants: %w", err)
+	}
+	bySession := make(map[string][]Participant, len(sessions))
+	for _, p := range participants {
+		if ouID != nil && p.OUID != *ouID {
+			continue
+		}
+		bySession[p.SessionID] = append(bySession[p.SessionID], p)
+	}
+
+	details := make([]sessionDetail, 0, len(sessions))
+	for _, sess := range sessions {
+		details = append(details, sessionDetail{Session: sess, Participants: bySession[sess.SessionID]})
+	}
+	return &sessionPage{Sessions: details, TotalResults: total}, nil
 }
 
 // targetSession returns the session this execution's checkpoints attach to, establishing one when

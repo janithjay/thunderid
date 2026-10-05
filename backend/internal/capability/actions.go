@@ -183,4 +183,7 @@ var requiredRoutes = map[security.ResourceType]map[string][]string{
 		"update": {"PUT /gateways/*/secrets/**"},
 		"delete": {"DELETE /gateways/*/secrets/**"},
 	},
+	security.ResourceTypeSession: {
+		"view": {"GET /sessions"},
+	},
 }

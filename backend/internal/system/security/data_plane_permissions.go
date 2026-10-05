@@ -14,7 +14,11 @@ var dataPlaneOrgCatalog = []catalogResource{
 	{ResourceTypeAgent, crudActions},
 	{ResourceTypeUserType, crudActions},
 	{ResourceTypeAgentType, crudActions},
+	{ResourceTypeSession, sessionActions},
 }
+
+// sessionActions are the actions declared on SSO sessions, which can only be read.
+var sessionActions = []string{catalogActionView}
 
 // InitDataPlanePermissions activates the data plane's permissions. When handle is non-empty (e.g.
 // "mgmt"), every permission is prefixed with it.
@@ -123,6 +127,8 @@ func InitDataPlanePermissions(handle string) {
 		ServerConfigUpdate:  system,
 		ConfigVersionView:   system,
 		ConfigVersionCreate: system,
+
+		SessionView: buildPermission(handle, "org", string(ResourceTypeSession), catalogActionView),
 	}
 	p.Catalog = append([]string{org}, buildCatalog(handle, "org", dataPlaneOrgCatalog)...)
 	activatePermissions(p)

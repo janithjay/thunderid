@@ -549,6 +549,11 @@ func registerServices(mux *http.ServeMux, cacheManager cache.CacheManagerInterfa
 		"Failed to inject the application provider into the flow executors")
 	exporters = append(exporters, applicationExporter)
 
+	// Two-phase initialization: the session management API resolves application names through the
+	// application service, which is built after the session service.
+	fatalOnError(ctx, logger, flowsession.RegisterManagementRoutes(mux, sessionService, entityService,
+		entityTypeService, applicationService), "Failed to register the session management routes")
+
 	agentService, agentExporter, err := agent.Initialize(mux, mcpServer, entityService, sharingService,
 		inboundClientService, ouService, roleService, resourceService, flowMgtService, ouAuthzService,
 		governanceService, nil, entityTypeService, dbprovider.GetDBProvider(), observabilitySvc, nil, auditBus,
