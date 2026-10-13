@@ -432,6 +432,16 @@ func TestGetRequiredPermissionForAPI(t *testing.T) {
 		// ---- Session management paths ----
 		{name: "GET /sessions falls back to system", method: http.MethodGet, path: "/sessions", wantPerm: p.Root},
 		{name: "GET /users/me/sessions self-service", method: http.MethodGet, path: "/users/me/sessions", wantPerm: ""},
+		{name: "DELETE /sessions/{id} falls back to system", method: http.MethodDelete, path: "/sessions/s-1",
+			wantPerm: p.Root},
+		{name: "DELETE /users/me/sessions self-service", method: http.MethodDelete, path: "/users/me/sessions",
+			wantPerm: ""},
+		{name: "DELETE /users/me/sessions/{id} self-service", method: http.MethodDelete, path: "/users/me/sessions/s-1",
+			wantPerm: ""},
+		{name: "DELETE /users/me stays behind user permission", method: http.MethodDelete, path: "/users/me",
+			wantPerm: p.User},
+		{name: "DELETE /users/me/other stays behind user permission", method: http.MethodDelete,
+			path: "/users/me/other", wantPerm: p.User},
 
 		// ---- OU tree paths ----
 		{
