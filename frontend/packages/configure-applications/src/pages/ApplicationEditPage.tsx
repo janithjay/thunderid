@@ -9,6 +9,7 @@ import {
   UnsavedChangesBar,
 } from '@thunderid/components';
 import {useOrganizationAccess} from '@thunderid/configure-resource-sharing';
+import {SessionsPanel} from '@thunderid/configure-sessions';
 import {useLogger} from '@thunderid/logger/react';
 import {isEqualIgnoringEmpty} from '@thunderid/utils';
 import {
@@ -414,6 +415,12 @@ export default function ApplicationEditPage() {
             hidden: !offersOrganizationAccess,
           },
           {
+            key: 'sessions',
+            label: t('applications:edit.page.tabs.sessions'),
+            panel: <SessionsPanel filter={{appId: application.id}} />,
+            hidden: isMcpM2mOnly,
+          },
+          {
             key: 'advanced',
             label: t('applications:edit.page.tabs.advanced'),
             panel: (
@@ -572,6 +579,11 @@ export default function ApplicationEditPage() {
           label: t('applications:edit.page.tabs.organizationAccess', 'Organization Access'),
           panel: <EditOrganizationAccessSettings application={application} access={organizationAccess} />,
           hidden: !offersOrganizationAccess,
+        },
+        {
+          key: 'sessions',
+          label: t('applications:edit.page.tabs.sessions'),
+          panel: <SessionsPanel filter={{appId: application.id}} />,
         },
         {
           key: 'advanced',

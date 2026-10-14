@@ -3225,6 +3225,7 @@ const translations = {
     'edit.organizationAccess.save.error': 'Failed to update organization access. Please try again.',
     'edit.organizationAccess.tokenOnlyDescription':
       '{{name}} can request tokens for a granted organization unit, to act within that unit.',
+    'edit.page.tabs.sessions': 'Sessions',
     'edit.page.tabs.advanced': 'Advanced',
     'edit.page.unsavedChanges': 'Unsaved changes',
     'edit.page.validation.missingRedirectUri': 'A redirect URI is required.',
@@ -5937,8 +5938,7 @@ const translations = {
 
   // ============================================================================
   // Gateways namespace - Gateway management translations
-  // ============================================================================
-  gateways: {
+  // =====================================================================  gateways: {
     default: 'Default',
     'delete.confirm': 'Remove the registration of {{name}}?',
     'delete.disclaimer': 'The gateway itself is not changed. It keeps running with the configuration it already holds.',
@@ -6042,6 +6042,47 @@ const translations = {
     'errors.VAR-1004': 'The gateway holds nothing by that name. It may have been deleted.',
     'errors.VAR-1008': 'A description can be at most 1000 characters.',
     'errors.VAR-1009': 'The gateway already holds something by that name.',
+=======
+  // Sessions namespace - SSO session management feature translations
+  // ============================================================================
+  sessions: {
+    'panel.title': 'Active sessions',
+    'panel.userDescription': 'Where this user is signed in. Terminating a session signs it out on that device.',
+    'panel.appDescription':
+      'Sessions that signed in to this application. Terminating a session signs the user out of every application in it.',
+    'panel.loadError': 'Failed to load sessions',
+    'panel.empty': 'No active sessions',
+    'item.lastActive': 'Last active {{time}}',
+    'item.userLastActive': '{{user}}, last active {{time}}',
+    'device.browserOnOs': '{{browser}} on {{os}}',
+    'device.unknown': 'Unknown device',
+    'details.user': 'User',
+    'details.os': 'Operating system',
+    'details.browser': 'Browser',
+    'details.applications': 'Active applications',
+    'details.noApplications': 'None',
+    'details.signedIn': 'Signed in',
+    'details.lastAuthenticated': 'Last entered credentials',
+    'details.lastActive': 'Last active',
+    'details.creationIp': 'Signed in from IP',
+    'details.lastActiveIp': 'IP address',
+    'details.idleExpiresAt': 'Ends if unused at',
+    'details.absoluteExpiresAt': 'Ends at the latest at',
+    'details.notRecorded': 'Not recorded',
+    'terminate.action': 'Terminate',
+    'terminate.title': 'Terminate session',
+    'terminate.message':
+      'The user is signed out on this device, and the tokens this session issued stop working. The next sign-in on it asks for credentials again.',
+    'terminate.confirm': 'Terminate',
+    'terminate.terminating': 'Terminating...',
+    'terminate.success': 'Session terminated',
+    'terminate.error': 'Failed to terminate the session. Please try again.',
+    'terminateAll.action': 'Terminate All',
+    'terminateAll.title': 'Terminate all sessions',
+    'terminateAll.message':
+      'The user is signed out on every device, and the tokens these sessions issued stop working. The next sign-in asks for credentials again.',
+    'terminateAll.success': 'All sessions terminated',
+    'terminateAll.error': 'Failed to terminate the sessions. Please try again.',
   },
 
   // ============================================================================
