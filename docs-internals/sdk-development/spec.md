@@ -1,7 +1,7 @@
 # SDK Development Specification
 
 - **Status:** Draft
-- **Version:** 0.5
+- **Version:** 0.6
 - **Related documents:**
   [threat-model.md](threat-model.md),
   [#5305](https://github.com/thunder-id/thunderid/issues/5305),
@@ -452,6 +452,54 @@ Requirements:
    NOT reuse a type name the SDK already uses for the authenticated user.
 7. HTTP 403 and 404 MUST surface as distinct API error codes, so a caller can tell a missing
    permission from a missing resource.
+
+#### Active sessions
+
+The ThunderID server records an SSO session each time a user signs in through a flow with SSO
+enabled, and lets the user list and end their own sessions through `/sessions/me`. Exposing that
+lets an application show a user where they are signed in and sign out a device they no longer
+trust. It is optional: an SDK MAY ship it, and one that does MUST follow this section.
+
+| Operation | Contract |
+|---|---|
+| `getUserSessions` | Returns one page of the signed-in user's live sessions, most recently active first, with the total count. Accepts `limit` and `offset`. |
+| `revokeUserSession` | Ends one of the signed-in user's sessions by identifier. Returns nothing. |
+| `revokeUserSessions` | Ends all of the signed-in user's sessions. With `exceptCurrent`, keeps the session that issued the access token, so the user stays signed in here. Returns nothing. |
+
+A session is returned as an `SSOSession`: `id`, `userId`, `authenticatedAt`, `createdAt`,
+`lastActiveAt`, `absoluteExpiresAt`, `idleExpiresAt`, `creationIp`, `lastActiveIp`, `userAgent`,
+`isCurrent`, and `participants`, the applications that used it, each an `SSOSessionParticipant`
+with `appId`, `appName`, `firstJoinedAt`, and `lastActiveAt`. A page is an
+`SSOSessionListResponse` with `totalResults`, `startIndex`, `count`, and `sessions`.
+
+Requirements:
+
+1. Requests are authorized with the signed-in user's access token, as for
+   [Management operations](#management-operations). The operations act only on the signed-in
+   user's own sessions and MUST NOT accept a user identifier.
+2. A session identifier is encoded as a single path segment. A blank identifier MUST fail
+   before any request is sent.
+3. HTTP 404 on `revokeUserSession` MUST surface as a distinct error code, so a caller can tell
+   a session that is already gone from a failure. HTTP 400 on `revokeUserSessions` with
+   `exceptCurrent` means the access token does not identify its session, and MUST surface as a
+   distinct error rather than ending every session.
+4. A session's `userAgent`, IP addresses, and identifier are personal data. The SDK MUST NOT
+   log them, and MUST NOT cache a session list beyond the life of the screen that shows it.
+5. Ending the current session is `signOut`, which also clears local state. A component MUST NOT
+   offer to end the current session through `revokeUserSession`, which would leave the
+   application holding tokens the server has revoked.
+6. A mobile Platform SDK MUST send a `User-Agent` of the form
+   `ThunderID-<SDK>/<version> (<OS> <OS version>; <device>)`, such as
+   `ThunderID-Android/1.4.0 (Android 14; Google Pixel 8)` or `ThunderID-iOS/1.4.0 (iOS 15.8; iPhone 7)`,
+   on every request, so the session shows as the device that holds it. Delimiters and control
+   characters are removed from each part. A bridged SDK such as Flutter makes its requests through
+   the Platform SDK and carries its header. The value is for display only, and nothing may rely on
+   it for a decision.
+7. An SDK that targets a UI platform and ships these operations SHOULD ship an `ActiveSessions`
+   presentation component, with a `Base` variant per [UI](#ui). It lists the sessions with the
+   device, IP, applications, and last activity, marks the current one, and offers to end one
+   session or every other session, each after a confirmation. It reads the device from a
+   `User-Agent` in either browser form or the mobile form above.
 
 #### Back-channel logout handling
 
@@ -1113,3 +1161,4 @@ session ended, so a user who signs out elsewhere is not left signed in to my app
 | 0.3 | 2026-09-26 | Management operations for applications, users, and agents added as an optional capability. |
 | 0.4 | 2026-10-06 | Back-channel logout handling added as an optional capability for SDKs with a server runtime. |
 | 0.5 | 2026-10-15 | `syncSession` replaced by a `session` object. The server does not implement OpenID Connect Session Management, so there is no check-session iframe for an SDK to synchronize with. `session.silentSignIn` configures silent sign-in from the SSO session instead. |
+| 0.6 | 2026-10-21 | Active sessions added as an optional capability: `getUserSessions`, `revokeUserSession`, `revokeUserSessions`, the `ActiveSessions` component, and the mobile `User-Agent` format. |

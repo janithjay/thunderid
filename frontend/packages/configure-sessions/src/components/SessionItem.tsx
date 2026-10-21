@@ -46,13 +46,17 @@ export default function SessionItem({
   const {t, i18n} = useTranslation('sessions');
   const routes = useSessionRoutes();
   const notRecorded = t('details.notRecorded', 'Not recorded');
-  const {browser, os, mobile} = describeUserAgent(session.userAgent);
+  const {browser, os, device: deviceName, mobile} = describeUserAgent(session.userAgent);
   const DeviceIcon = mobile ? Smartphone : Monitor;
+  // A mobile SDK's session names no browser, so the application the user signed in to stands in for
+  // it, and the device for the operating system: "Quickstart on Redmi Note 8 Pro".
+  const client = browser ?? session.participants[0]?.appName;
+  const place = deviceName ?? os;
   let device: string;
-  if (browser && os) {
-    device = t('device.browserOnOs', '{{browser}} on {{os}}', {browser, os});
+  if (client && place) {
+    device = t('device.browserOnOs', '{{browser}} on {{os}}', {browser: client, os: place});
   } else {
-    device = browser ?? os ?? t('device.unknown', 'Unknown device');
+    device = client ?? place ?? t('device.unknown', 'Unknown device');
   }
   const lastActive = formatRelativeTime(session.lastActiveAt, i18n.language);
   const userName = session.userName ?? session.userId;

@@ -45,6 +45,18 @@ describe('describeUserAgent', () => {
     expect(describeUserAgent(userAgent)).toEqual(expected);
   });
 
+  it.each([
+    [
+      'the Android SDK',
+      'ThunderID-Android/1.4.0 (Android 11; Redmi Note 8 Pro)',
+      {os: 'Android', device: 'Redmi Note 8 Pro', mobile: true},
+    ],
+    ['the iOS SDK', 'ThunderID-iOS/1.4.0 (iOS 15.8; iPhone 7)', {os: 'iOS', device: 'iPhone 7', mobile: true}],
+    ['a mobile SDK without a device', 'ThunderID-iOS/1.4.0 (iOS 15.8)', {os: 'iOS', device: undefined, mobile: true}],
+  ])('recognizes %s', (_name, userAgent, expected) => {
+    expect(describeUserAgent(userAgent)).toEqual(expected);
+  });
+
   it('leaves unrecognized parts undefined', () => {
     expect(describeUserAgent('curl/8.7.1')).toEqual({browser: undefined, os: undefined, mobile: false});
   });

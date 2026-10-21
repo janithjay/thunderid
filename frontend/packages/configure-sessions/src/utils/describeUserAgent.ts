@@ -8,8 +8,14 @@
 export interface UserAgentDescription {
   browser?: string;
   os?: string;
+  device?: string;
   mobile: boolean;
 }
+
+// The User-Agent the mobile SDKs send: `ThunderID-Android/1.4.0 (Android 14; Google Pixel 8)`, or the
+// iOS equivalent. The Flutter SDK bridges to those, so its requests carry the same header. The
+// first word of the comment is the operating system, the part after `;` the device.
+const NATIVE_SDK = /\bThunderID-(?:Android|iOS)\/\S*\s*\((\w+)[^;)]*(?:;\s*([^)]+))?\)/;
 
 // Checked in order: several browsers also carry the tokens of the ones they derive from, so Edge,
 // Opera and Samsung Internet come before Chrome, and Chrome before Safari.
@@ -36,8 +42,8 @@ function firstMatch(userAgent: string, patterns: [RegExp, string][]): string | u
 }
 
 /**
- * Reads the browser and operating system from a User-Agent, for showing a session as, for example,
- * "Chrome on macOS". It recognizes the common browsers only, and is for display, never for decisions.
+ * Reads the browser and operating system from a User-Agent, or the device from a mobile SDK's, for
+ * showing a session as, for example, "Chrome on macOS". It recognizes the common browsers only, and is for display, never for decisions.
  *
  * @param userAgent - The raw User-Agent string
  * @returns The parts of the User-Agent that could be recognized
@@ -45,6 +51,10 @@ function firstMatch(userAgent: string, patterns: [RegExp, string][]): string | u
 export default function describeUserAgent(userAgent: string | undefined): UserAgentDescription {
   if (!userAgent) {
     return {mobile: false};
+  }
+  const native = NATIVE_SDK.exec(userAgent);
+  if (native) {
+    return {os: native[1], device: native[2]?.trim() || undefined, mobile: true};
   }
   return {
     browser: firstMatch(userAgent, BROWSERS),

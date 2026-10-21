@@ -83,6 +83,20 @@ describe('SessionsPanel', () => {
     expect(screen.queryByText(/Alice/)).not.toBeInTheDocument();
   });
 
+  it('names a mobile SDK session by the application and the device', () => {
+    withSessions([
+      {
+        ...session,
+        userAgent: 'ThunderID-Android/1.4.0 (Android 11; Redmi Note 8 Pro)',
+        participants: [{appId: 'app-3', appName: 'Quickstart', firstJoinedAt: '', lastActiveAt: ''}],
+      },
+    ]);
+
+    render(<SessionsPanel filter={{userId: 'user-1'}} />);
+
+    expect(screen.getByRole('button', {name: /Quickstart on Redmi Note 8 Pro/})).toBeInTheDocument();
+  });
+
   it('names each session’s user on an application panel, with no terminate all', () => {
     withSessions([session]);
 

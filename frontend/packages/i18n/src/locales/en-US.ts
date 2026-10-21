@@ -5938,7 +5938,8 @@ const translations = {
 
   // ============================================================================
   // Gateways namespace - Gateway management translations
-  // =====================================================================  gateways: {
+  // ============================================================================
+  gateways: {
     default: 'Default',
     'delete.confirm': 'Remove the registration of {{name}}?',
     'delete.disclaimer': 'The gateway itself is not changed. It keeps running with the configuration it already holds.',
@@ -6042,7 +6043,9 @@ const translations = {
     'errors.VAR-1004': 'The gateway holds nothing by that name. It may have been deleted.',
     'errors.VAR-1008': 'A description can be at most 1000 characters.',
     'errors.VAR-1009': 'The gateway already holds something by that name.',
-=======
+  },
+
+  // ============================================================================
   // Sessions namespace - SSO session management feature translations
   // ============================================================================
   sessions: {
