@@ -3,7 +3,7 @@ title: Sessions
 docType: guide
 sidebar_position: 6
 persona: iam
-description: View the active Single Sign-On (SSO) sessions of a user or an application, and terminate them to sign the user out, from the Console or the API.
+description: View the active Single Sign-On (SSO) sessions of a user or an application, and revoke them to sign the user out, from the Console or the API.
 ---
 
 import Tabs from '@theme/Tabs';
@@ -11,7 +11,7 @@ import TabItem from '@theme/TabItem';
 
 # Manage Sessions
 
-An SSO session records that a user signed in through a flow with Single Sign-On (SSO) enabled, so other applications on that flow can reuse the sign-in. You can view the active sessions of a user or an application, and terminate a session to sign the user out.
+An SSO session records that a user signed in through a flow with Single Sign-On (SSO) enabled, so other applications on that flow can reuse the sign-in. You can view the active sessions of a user or an application, and revoke a session to sign the user out.
 
 For how sessions and SSO work, see [Sessions and Single Sign-On](../../../key-concepts/authentication/sessions).
 
@@ -48,27 +48,27 @@ To list the sessions of an application, pass `appId=<application-id>` instead of
 </TabItem>
 </Tabs>
 
-## Terminate Sessions
+## Revoke Sessions
 
 <Tabs groupId="session-config">
 <TabItem value="console" label="Console" default>
 
 1. Open the **Sessions** tab of the user or the application.
-2. Click **Terminate** on the session and confirm.
+2. Click **Revoke** on the session and confirm.
 
-To terminate every session of a user, click **Terminate All** on the user's **Sessions** tab and confirm.
+To revoke every session of a user, click **Revoke All** on the user's **Sessions** tab and confirm.
 
 </TabItem>
 <TabItem value="api" label="API">
 
-Terminate one session:
+Revoke one session:
 
 ```bash
 curl -X DELETE https://localhost:8090/sessions/<session-id> \
   -H 'Authorization: Bearer <access-token>'
 ```
 
-Terminate every session of a user:
+Revoke every session of a user:
 
 ```bash
 curl -X DELETE 'https://localhost:8090/sessions?userId=<user-id>' \
@@ -80,7 +80,7 @@ Both return `204 No Content`, also when the session is already gone.
 </TabItem>
 </Tabs>
 
-Terminating a session signs the user out of every application that uses it:
+Revoking a session signs the user out of every application that uses it:
 
 - <ProductName /> deletes the session, so the next sign-in asks for credentials again.
 - The tokens each application received through the session are revoked. Only each application's latest grant is revoked. Tokens from an earlier grant of the same application stay valid until they expire.

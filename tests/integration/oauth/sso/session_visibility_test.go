@@ -14,6 +14,12 @@ import (
 	"github.com/thunder-id/thunderid/tests/integration/testutils"
 )
 
+// A further application on the suite's SSO flow, for the test where a second application joins a session.
+const (
+	visibilityJoinClientID     = "sso_visibility_join_client"
+	visibilityJoinClientSecret = "sso_visibility_join_secret" //nolint:gosec // test credential
+)
+
 // sessionView is the part of the session management API's session body these tests read.
 type sessionView struct {
 	ID           string `json:"id"`
@@ -79,6 +85,39 @@ func (ts *SSOLogoutTestSuite) TestSessionAPI_AdminListsUserSessions() {
 	for _, secret := range []string{"handle", "tfid", "tokenFamily", "context"} {
 		ts.NotContains(strings.ToLower(raw), strings.ToLower(secret), "the response must not carry %s", secret)
 	}
+}
+
+// A second application that signs in over SSO joins the existing session rather than starting one,
+// so the session is listed once with both applications, in the order they joined, and appears under
+// either application.
+func (ts *SSOLogoutTestSuite) TestSessionAPI_SSOJoinListsBothApplications() {
+	userID := ts.createUser("sso_visibility_join_user")
+	joinAppID := ts.createParticipantApplication("SSOVisibilityJoinApp", visibilityJoinClientID,
+		visibilityJoinClientSecret)
+
+	client := ts.newSessionClient()
+	ts.login(client, "sso_visibility_join_user", "visibility_join_1")
+	ts.Require().True(ts.ssoSatisfies(client, visibilityJoinClientID, "visibility_join_2"),
+		"the second application must be signed in over SSO for this test to mean anything")
+
+	var list sessionListView
+	status, _ := ts.getSessions(testutils.GetHTTPClient(), "/sessions?userId="+url.QueryEscape(userID), &list)
+
+	ts.Require().Equal(http.StatusOK, status)
+	ts.Require().Equal(1, list.TotalResults, "an SSO sign-in joins the session instead of starting one")
+	ts.Require().Len(list.Sessions, 1)
+	got := list.Sessions[0]
+	ts.Require().Len(got.Participants, 2)
+	ts.Equal(ts.applicationID, got.Participants[0].AppID, "the application that started the session is first")
+	ts.Equal(joinAppID, got.Participants[1].AppID)
+	ts.Equal("SSOVisibilityJoinApp", got.Participants[1].AppName)
+
+	var byApp sessionListView
+	status, _ = ts.getSessions(testutils.GetHTTPClient(), "/sessions?appId="+url.QueryEscape(joinAppID), &byApp)
+
+	ts.Require().Equal(http.StatusOK, status)
+	ts.Require().Len(byApp.Sessions, 1)
+	ts.Equal(got.ID, byApp.Sessions[0].ID, "the joining application lists the same session")
 }
 
 // Listing by application finds the sessions the application has joined, and paging splits them

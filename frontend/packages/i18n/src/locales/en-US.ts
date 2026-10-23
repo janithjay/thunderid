@@ -5938,7 +5938,8 @@ const translations = {
 
   // ============================================================================
   // Gateways namespace - Gateway management translations
-  // =====================================================================  gateways: {
+  // ============================================================================
+  gateways: {
     default: 'Default',
     'delete.confirm': 'Remove the registration of {{name}}?',
     'delete.disclaimer': 'The gateway itself is not changed. It keeps running with the configuration it already holds.',
@@ -6042,14 +6043,16 @@ const translations = {
     'errors.VAR-1004': 'The gateway holds nothing by that name. It may have been deleted.',
     'errors.VAR-1008': 'A description can be at most 1000 characters.',
     'errors.VAR-1009': 'The gateway already holds something by that name.',
-=======
+  },
+
+  // ============================================================================
   // Sessions namespace - SSO session management feature translations
   // ============================================================================
   sessions: {
     'panel.title': 'Active sessions',
-    'panel.userDescription': 'Where this user is signed in. Terminating a session signs it out on that device.',
+    'panel.userDescription': 'Where this user is signed in. Revoking a session signs it out on that device.',
     'panel.appDescription':
-      'Sessions that signed in to this application. Terminating a session signs the user out of every application in it.',
+      'Sessions that signed in to this application. Revoking a session signs the user out of every application in it.',
     'panel.loadError': 'Failed to load sessions',
     'panel.empty': 'No active sessions',
     'item.lastActive': 'Last active {{time}}',
@@ -6059,6 +6062,7 @@ const translations = {
     'details.user': 'User',
     'details.os': 'Operating system',
     'details.browser': 'Browser',
+    'details.device': 'Device',
     'details.applications': 'Active applications',
     'details.noApplications': 'None',
     'details.signedIn': 'Signed in',
@@ -6069,20 +6073,20 @@ const translations = {
     'details.idleExpiresAt': 'Ends if unused at',
     'details.absoluteExpiresAt': 'Ends at the latest at',
     'details.notRecorded': 'Not recorded',
-    'terminate.action': 'Terminate',
-    'terminate.title': 'Terminate session',
-    'terminate.message':
+    'revoke.action': 'Revoke',
+    'revoke.title': 'Revoke session',
+    'revoke.message':
       'The user is signed out on this device, and the tokens this session issued stop working. The next sign-in on it asks for credentials again.',
-    'terminate.confirm': 'Terminate',
-    'terminate.terminating': 'Terminating...',
-    'terminate.success': 'Session terminated',
-    'terminate.error': 'Failed to terminate the session. Please try again.',
-    'terminateAll.action': 'Terminate All',
-    'terminateAll.title': 'Terminate all sessions',
-    'terminateAll.message':
+    'revoke.confirm': 'Revoke',
+    'revoke.revoking': 'Revoking...',
+    'revoke.success': 'Session revoked',
+    'revoke.error': 'Failed to revoke the session. Please try again.',
+    'revokeAll.action': 'Revoke All',
+    'revokeAll.title': 'Revoke all sessions',
+    'revokeAll.message':
       'The user is signed out on every device, and the tokens these sessions issued stop working. The next sign-in asks for credentials again.',
-    'terminateAll.success': 'All sessions terminated',
-    'terminateAll.error': 'Failed to terminate the sessions. Please try again.',
+    'revokeAll.success': 'All sessions revoked',
+    'revokeAll.error': 'Failed to revoke the sessions. Please try again.',
   },
 
   // ============================================================================

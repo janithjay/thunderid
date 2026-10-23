@@ -5,8 +5,8 @@ import {QueryErrorNotice, SettingsCard} from '@thunderid/components';
 import {Box, Button, CircularProgress, Stack, TablePagination, Typography} from '@wso2/oxygen-ui';
 import {useState, type JSX} from 'react';
 import {useTranslation} from 'react-i18next';
+import RevokeSessionsDialog, {type RevokeTarget} from './RevokeSessionsDialog';
 import SessionItem from './SessionItem';
-import TerminateSessionsDialog, {type TerminateTarget} from './TerminateSessionsDialog';
 import useGetSessions from '../api/useGetSessions';
 import type {SessionFilter} from '../models/session';
 
@@ -18,22 +18,22 @@ export interface SessionsPanelProps {
 }
 
 /**
- * The live SSO sessions of a user or of an application, each with the action to terminate it, and for a
- * user the action to terminate them all. On an application's panel each session also names its user.
+ * The live SSO sessions of a user or of an application, each with the action to revoke it, and for a
+ * user the action to revoke them all. On an application's panel each session also names its user.
  */
 export default function SessionsPanel({filter}: SessionsPanelProps): JSX.Element {
   const {t} = useTranslation('sessions');
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [terminateTarget, setTerminateTarget] = useState<TerminateTarget | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<RevokeTarget | null>(null);
   const userId = 'userId' in filter ? filter.userId : undefined;
 
   const {data, isLoading, error, refetch} = useGetSessions(filter, pageSize, page * pageSize);
   const sessions = data?.sessions ?? [];
   const total = data?.totalResults ?? 0;
 
-  // Terminating the last session on a later page leaves that page empty, so step back to one that has sessions.
+  // Revoking the last session on a later page leaves that page empty, so step back to one that has sessions.
   if (page > 0 && sessions.length === 0 && data) {
     setPage(page - 1);
   }
@@ -72,7 +72,7 @@ export default function SessionsPanel({filter}: SessionsPanelProps): JSX.Element
             expanded={expandedId === session.id}
             onToggle={() => setExpandedId(expandedId === session.id ? null : session.id)}
             showUser={!userId}
-            onTerminate={() => setTerminateTarget({sessionId: session.id})}
+            onRevoke={() => setRevokeTarget({sessionId: session.id})}
           />
         ))}
         {total > PAGE_SIZES[0] && (
@@ -98,25 +98,22 @@ export default function SessionsPanel({filter}: SessionsPanelProps): JSX.Element
       title={t('panel.title', 'Active sessions')}
       description={
         userId
-          ? t(
-              'panel.userDescription',
-              'Where this user is signed in. Terminating a session signs it out on that device.',
-            )
+          ? t('panel.userDescription', 'Where this user is signed in. Revoking a session signs it out on that device.')
           : t(
               'panel.appDescription',
-              'Sessions that signed in to this application. Terminating a session signs the user out of every application in it.',
+              'Sessions that signed in to this application. Revoking a session signs the user out of every application in it.',
             )
       }
       headerAction={
         userId && sessions.length > 0 ? (
-          <Button variant="contained" color="error" onClick={() => setTerminateTarget({userId})}>
-            {t('terminateAll.action', 'Terminate All')}
+          <Button variant="contained" color="error" onClick={() => setRevokeTarget({userId})}>
+            {t('revokeAll.action', 'Revoke All')}
           </Button>
         ) : undefined
       }
     >
       {content}
-      <TerminateSessionsDialog target={terminateTarget} onClose={() => setTerminateTarget(null)} />
+      <RevokeSessionsDialog target={revokeTarget} onClose={() => setRevokeTarget(null)} />
     </SettingsCard>
   );
 }

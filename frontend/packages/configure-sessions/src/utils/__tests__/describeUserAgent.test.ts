@@ -41,6 +41,21 @@ describe('describeUserAgent', () => {
       'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
       {browser: 'Chrome', os: 'ChromeOS', mobile: false},
     ],
+    [
+      'the Android SDK',
+      'ThunderID-Android/1.4.0 (Android 11; Redmi Note 8 Pro)',
+      {device: 'Redmi Note 8 Pro', os: 'Android', mobile: true, app: true},
+    ],
+    [
+      'the iOS SDK',
+      'ThunderID-iOS/1.4.0 (iOS 15.8; iPhone 7)',
+      {device: 'iPhone 7', os: 'iOS', mobile: true, app: true},
+    ],
+    [
+      'a mobile SDK without a device',
+      'ThunderID-iOS/1.4.0 (iOS 15.8)',
+      {device: undefined, os: 'iOS', mobile: true, app: true},
+    ],
   ])('recognizes %s', (_name, userAgent, expected) => {
     expect(describeUserAgent(userAgent)).toEqual(expected);
   });

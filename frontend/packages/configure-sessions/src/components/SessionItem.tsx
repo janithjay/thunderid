@@ -18,7 +18,7 @@ export interface SessionItemProps {
   onToggle: () => void;
   /** Whether to name the session's user, as on an application's panel. */
   showUser: boolean;
-  onTerminate: () => void;
+  onRevoke: () => void;
 }
 
 function DetailField({label, children}: {label: string; children: ReactNode}): JSX.Element {
@@ -33,26 +33,25 @@ function DetailField({label, children}: {label: string; children: ReactNode}): J
 }
 
 /**
- * One session as an expandable card: the device, when it was last active and the action to terminate it,
+ * One session as an expandable card: the device, when it was last active and the action to revoke it,
  * and when expanded, everything recorded about it.
  */
-export default function SessionItem({
-  session,
-  expanded,
-  onToggle,
-  showUser,
-  onTerminate,
-}: SessionItemProps): JSX.Element {
+export default function SessionItem({session, expanded, onToggle, showUser, onRevoke}: SessionItemProps): JSX.Element {
   const {t, i18n} = useTranslation('sessions');
   const routes = useSessionRoutes();
   const notRecorded = t('details.notRecorded', 'Not recorded');
-  const {browser, os, mobile} = describeUserAgent(session.userAgent);
+  const {browser, os, device: model, mobile, app} = describeUserAgent(session.userAgent);
   const DeviceIcon = mobile ? Smartphone : Monitor;
+  // A mobile SDK's session is named by its device model alone; its operating system and applications are
+  // in the details. One without a model has no browser, so the application stands in for it.
+  const client = browser ?? session.participants[0]?.appName;
   let device: string;
-  if (browser && os) {
-    device = t('device.browserOnOs', '{{browser}} on {{os}}', {browser, os});
+  if (model) {
+    device = model;
+  } else if (client && os) {
+    device = t('device.browserOnOs', '{{browser}} on {{os}}', {browser: client, os});
   } else {
-    device = browser ?? os ?? t('device.unknown', 'Unknown device');
+    device = client ?? os ?? t('device.unknown', 'Unknown device');
   }
   const lastActive = formatRelativeTime(session.lastActiveAt, i18n.language);
   const userName = session.userName ?? session.userId;
@@ -109,8 +108,8 @@ export default function SessionItem({
               </Box>
             </Stack>
           </ButtonBase>
-          <Button variant="contained" color="error" size="small" onClick={onTerminate} sx={{flexShrink: 0}}>
-            {t('terminate.action', 'Terminate')}
+          <Button variant="contained" color="error" size="small" onClick={onRevoke} sx={{flexShrink: 0}}>
+            {t('revoke.action', 'Revoke')}
           </Button>
           <Box
             onClick={onToggle}
@@ -143,7 +142,9 @@ export default function SessionItem({
               </DetailField>
             )}
             <DetailField label={t('details.os', 'Operating system')}>{withIcon(os, 'os')}</DetailField>
-            <DetailField label={t('details.browser', 'Browser')}>{withIcon(browser, 'browser')}</DetailField>
+            {/* A native app's session has no browser to record. */}
+            {!app && <DetailField label={t('details.browser', 'Browser')}>{withIcon(browser, 'browser')}</DetailField>}
+            {model && <DetailField label={t('details.device', 'Device')}>{plain(model)}</DetailField>}
             <DetailField label={t('details.lastActiveIp', 'IP address')}>{plain(session.lastActiveIp)}</DetailField>
             {showCreationIp && (
               <DetailField label={t('details.creationIp', 'Signed in from IP')}>

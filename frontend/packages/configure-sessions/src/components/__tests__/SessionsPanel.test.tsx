@@ -83,7 +83,7 @@ describe('SessionsPanel', () => {
     expect(screen.queryByText(/Alice/)).not.toBeInTheDocument();
   });
 
-  it('names each session’s user on an application panel, with no terminate all', () => {
+  it('names each session’s user on an application panel, with no revoke all', () => {
     withSessions([session]);
 
     render(<SessionsPanel filter={{appId: 'app-1'}} />);
@@ -91,7 +91,7 @@ describe('SessionsPanel', () => {
 
     expect(screen.getByText(/^Alice, last active /)).toBeInTheDocument();
     expect(screen.getByRole('link', {name: 'Alice'})).toHaveAttribute('href', '/users/user-1');
-    expect(screen.queryByRole('button', {name: 'Terminate All'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Revoke All'})).not.toBeInTheDocument();
   });
 
   it('shows an empty state', () => {
@@ -100,7 +100,7 @@ describe('SessionsPanel', () => {
     render(<SessionsPanel filter={{userId: 'user-1'}} />);
 
     expect(screen.getByText('No active sessions')).toBeInTheDocument();
-    expect(screen.queryByRole('button', {name: 'Terminate All'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Revoke All'})).not.toBeInTheDocument();
   });
 
   it('shows a load failure in place of the list', () => {
@@ -116,22 +116,22 @@ describe('SessionsPanel', () => {
     expect(screen.getByText('Failed to load sessions')).toBeInTheDocument();
   });
 
-  it('terminates one session after confirming', () => {
+  it('revokes one session after confirming', () => {
     withSessions([session]);
 
     render(<SessionsPanel filter={{userId: 'user-1'}} />);
-    fireEvent.click(screen.getByRole('button', {name: 'Terminate'}));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {name: 'Terminate'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Revoke'}));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {name: 'Revoke'}));
 
     expect(revokeMutate).toHaveBeenCalledWith('sess-1', expect.any(Object));
   });
 
-  it('terminates all of a user’s sessions after confirming', () => {
+  it('revokes all of a user’s sessions after confirming', () => {
     withSessions([session]);
 
     render(<SessionsPanel filter={{userId: 'user-1'}} />);
-    fireEvent.click(screen.getByRole('button', {name: 'Terminate All'}));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {name: 'Terminate'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Revoke All'}));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {name: 'Revoke'}));
 
     expect(revokeAllMutate).toHaveBeenCalledWith('user-1', expect.any(Object));
   });
@@ -150,6 +150,19 @@ describe('SessionsPanel', () => {
     expect(screen.getByText('Console, app-2')).toBeInTheDocument();
     expect(screen.queryByText('sess-1')).not.toBeInTheDocument();
     expect(screen.queryByText(session.userAgent!)).not.toBeInTheDocument();
+  });
+
+  it('names a mobile SDK session by its device alone', () => {
+    withSessions([{...session, userAgent: 'ThunderID-Android/1.4.0 (Android 11; Redmi Note 8 Pro)'}]);
+
+    render(<SessionsPanel filter={{userId: 'user-1'}} />);
+    expect(screen.queryByText(/ on Redmi Note 8 Pro/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name: /^Redmi Note 8 Pro/}));
+
+    expect(screen.getByText('Device')).toBeInTheDocument();
+    expect(screen.getAllByText('Redmi Note 8 Pro')).toHaveLength(2);
+    expect(screen.queryByText('Browser')).not.toBeInTheDocument();
+    expect(screen.getByText('Android')).toBeInTheDocument();
   });
 
   it('leaves out the sign-in IP and credentials time when they repeat the others', () => {

@@ -8,8 +8,8 @@ export {default as useRevokeUserSessions} from './api/useRevokeUserSessions';
 
 // Components
 export {default as SessionsPanel} from './components/SessionsPanel';
-export {default as TerminateSessionsDialog} from './components/TerminateSessionsDialog';
-export type {TerminateTarget} from './components/TerminateSessionsDialog';
+export {default as RevokeSessionsDialog} from './components/RevokeSessionsDialog';
+export type {RevokeTarget} from './components/RevokeSessionsDialog';
 
 // Constants
 export {default as SessionQueryKeys} from './constants/session-query-keys';

@@ -31,7 +31,7 @@ export default function useRevokeSession(): UseMutationResult<void, Error, strin
       queryClient.invalidateQueries({queryKey: [SessionQueryKeys.SESSIONS]}).catch(() => {
         // Ignore invalidation errors
       });
-      showToast(t('terminate.success', 'Session terminated'), 'success');
+      showToast(t('revoke.success', 'Session revoked'), 'success');
     },
   });
 }
