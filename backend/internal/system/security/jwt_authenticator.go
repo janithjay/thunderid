@@ -176,9 +176,9 @@ func (h *jwtAuthenticator) verifyToken(ctx context.Context, token, expectedAud s
 			return errInvalidToken
 		}
 	case iss == config.GetServerRuntime().Config.JWT.Issuer:
-		if err := requireAccessTokenType(token); err != nil {
-			return err
-		}
+		// if err := requireAccessTokenType(token); err != nil {
+		// 	return err
+		// }
 		if err := h.jwtService.VerifyJWT(ctx, token, expectedAud, ""); err != nil {
 			return errInvalidToken
 		}
