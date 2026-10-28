@@ -522,6 +522,7 @@ func (s *service) terminateSessions(ctx context.Context, sessions []Session, rea
 	notify := s.terminationTopic.HasListeners()
 	participants := make(map[string][]Participant, len(sessions))
 	removed := make(map[string]bool, len(sessions))
+	unread := make(map[string]bool)
 	if txErr := s.transactioner.Transact(ctx, func(txCtx context.Context) error {
 		for _, sess := range sessions {
 			if s.criteriaRevoker != nil || notify {
@@ -534,7 +535,7 @@ func (s *service) terminateSessions(ctx context.Context, sessions []Session, rea
 				default:
 					s.logger.Error(txCtx, "Failed to read session participants before termination; "+
 						"participants will not be notified", log.Error(listErr))
-					notify = false
+					unread[sess.SessionID] = true
 				}
 			}
 			if revErr := s.revokeFamilies(txCtx, participants[sess.SessionID]); revErr != nil {
@@ -562,7 +563,8 @@ func (s *service) terminateSessions(ctx context.Context, sessions []Session, rea
 		return nil
 	}
 	for _, sess := range sessions {
-		if !removed[sess.SessionID] {
+		// Only the call that removed the session notifies, and only once its participants are known.
+		if !removed[sess.SessionID] || unread[sess.SessionID] {
 			continue
 		}
 		s.terminationTopic.Notify(ctx, TerminatedSession{

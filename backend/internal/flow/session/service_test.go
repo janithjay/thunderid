@@ -1292,6 +1292,31 @@ func (suite *ServiceTestSuite) TestRevokeSubjectSessions_RevokesEverySession() {
 	m.store.AssertNotCalled(suite.T(), "ListBySessionIDs", mock.Anything, mock.Anything)
 }
 
+func (suite *ServiceTestSuite) TestRevokeSubjectSessions_ParticipantReadErrorSkipsOnlyThatSession() {
+	svc, m, listener := suite.newServiceWithListener(nil)
+	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]Session{
+		{SessionID: "sess-1", SubjectID: "user-1"},
+		{SessionID: "sess-2", SubjectID: "user-1"},
+	}, nil)
+	runTx(m)
+	m.store.EXPECT().ListBySessionID(mock.Anything, "sess-1").Return(nil, errors.New("db down")).Once()
+	m.store.EXPECT().DeleteSession(mock.Anything, "sess-1").Return(true, nil).Once()
+	m.store.EXPECT().Delete(mock.Anything, "sess-1").Return(nil).Once()
+	m.store.EXPECT().DeleteBySessionID(mock.Anything, "sess-1").Return(nil).Once()
+	participants := []Participant{{SessionID: "sess-2", AppID: "app-1", TokenFamilyID: "tfid-b"}}
+	expectTerminated(m, "sess-2", participants)
+	listener.EXPECT().OnEvent(mock.Anything, TerminatedSession{
+		SessionID:    "sess-2",
+		SubjectID:    "user-1",
+		Participants: participants,
+		Reason:       TerminationReasonSessionRevocation,
+	}).Once()
+
+	err := svc.RevokeSubjectSessions(context.Background(), "user-1", "")
+
+	suite.Require().NoError(err, "a read that only the listener needs must not block the revocation")
+}
+
 func (suite *ServiceTestSuite) TestRevokeSubjectSessions_KeepsSessionOfTokenFamily() {
 	svc, m, revoker := suite.newServiceWithRevoker()
 	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]Session{
