@@ -28,13 +28,13 @@ type UserTypeSystemAttributes struct {
 
 // User represents a user in the system
 type User struct {
-	ID         string          `json:"id"`
-	OUID       string          `json:"ouId"`
-	OUHandle   string          `json:"ouHandle,omitempty"`
-	Type       string          `json:"type"`
-	Display    string          `json:"display,omitempty"`
-	Attributes json.RawMessage `json:"attributes"`
-	IsOwnedByOU    *bool           `json:"isOwnedByOU,omitempty"`
+	ID          string          `json:"id"`
+	OUID        string          `json:"ouId"`
+	OUHandle    string          `json:"ouHandle,omitempty"`
+	Type        string          `json:"type"`
+	Display     string          `json:"display,omitempty"`
+	Attributes  json.RawMessage `json:"attributes"`
+	IsOwnedByOU *bool           `json:"isOwnedByOU,omitempty"`
 }
 
 // Application represents an application in the system
@@ -58,6 +58,7 @@ type Application struct {
 	SubjectAttribute          map[string]string        `json:"subjectAttribute,omitempty"`
 	Certificate               map[string]interface{}   `json:"certificate,omitempty"`
 	PasskeyAllowedOrigins     []string                 `json:"passkeyAllowedOrigins,omitempty"`
+	PasskeyRelyingPartyID     string                   `json:"passkeyRelyingPartyId,omitempty"`
 	InboundAuthConfig         []map[string]interface{} `json:"inboundAuthConfig,omitempty"`
 	AssertionConfig           map[string]interface{}   `json:"assertion,omitempty"`
 	// LoginConsent is the login consent configuration (e.g. validityPeriod in seconds).

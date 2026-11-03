@@ -1106,6 +1106,7 @@ func (s *importService) importAgent(
 			AllowedUserTypes:          req.AllowedUserTypes,
 			AllowedAgentTypes:         req.AllowedAgentTypes,
 			PasskeyAllowedOrigins:     req.PasskeyAllowedOrigins,
+			PasskeyRelyingPartyID:     req.PasskeyRelyingPartyID,
 			Attestation:               req.Attestation,
 		},
 		InboundAuthConfig: req.InboundAuthConfig,

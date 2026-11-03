@@ -837,4 +837,17 @@ var (
 			DefaultValue: "The filter must be a single ouId eq expression with a quoted organization unit ID",
 		},
 	}
+	// ErrorInvalidPasskeyRelyingPartyID is returned when the passkey relying party ID is not a domain.
+	ErrorInvalidPasskeyRelyingPartyID = tidcommon.ServiceError{
+		Type: tidcommon.ClientErrorType,
+		Code: "APP-1063",
+		Error: tidcommon.I18nMessage{
+			Key:          "error.applicationservice.invalid_passkey_relying_party_id",
+			DefaultValue: "Invalid passkey relying party ID",
+		},
+		ErrorDescription: tidcommon.I18nMessage{
+			Key:          "error.applicationservice.invalid_passkey_relying_party_id_description",
+			DefaultValue: "The passkey relying party ID must be a lowercase domain name, such as example.com",
+		},
+	}
 )

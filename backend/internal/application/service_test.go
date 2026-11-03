@@ -1635,6 +1635,18 @@ func (suite *ServiceTestSuite) TestValidateApplication_InvalidURLs() {
 		{"InvalidLogoURL", func(a *model.ApplicationDTO) { a.LogoURL = "://invalid" }, &ErrorInvalidLogoURL},
 		{"InvalidTosURI", func(a *model.ApplicationDTO) { a.TosURI = "not-a-valid-uri" }, &ErrorInvalidTosURI},
 		{"InvalidPolicyURI", func(a *model.ApplicationDTO) { a.PolicyURI = "not-a-valid-uri" }, &ErrorInvalidPolicyURI},
+		{"PasskeyRelyingPartyIDWithScheme", func(a *model.ApplicationDTO) {
+			a.PasskeyRelyingPartyID = "https://example.com"
+		}, &ErrorInvalidPasskeyRelyingPartyID},
+		{"PasskeyRelyingPartyIDWithPort", func(a *model.ApplicationDTO) {
+			a.PasskeyRelyingPartyID = "example.com:8443"
+		}, &ErrorInvalidPasskeyRelyingPartyID},
+		{"PasskeyRelyingPartyIDWithPath", func(a *model.ApplicationDTO) {
+			a.PasskeyRelyingPartyID = "example.com/login"
+		}, &ErrorInvalidPasskeyRelyingPartyID},
+		{"PasskeyRelyingPartyIDUppercase", func(a *model.ApplicationDTO) {
+			a.PasskeyRelyingPartyID = "Example.com"
+		}, &ErrorInvalidPasskeyRelyingPartyID},
 	}
 
 	for _, tc := range cases {
@@ -5764,4 +5776,14 @@ func (suite *ServiceTestSuite) TestUpdateApplication_SharingLookupFailureOnMove(
 	suite.Nil(result)
 	suite.Require().NotNil(svcErr)
 	suite.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
+}
+
+func TestIsValidPasskeyRelyingPartyID(t *testing.T) {
+	for _, id := range []string{"example.com", "login.example.com", "localhost"} {
+		assert.True(t, isValidPasskeyRelyingPartyID(id), id)
+	}
+	for _, id := range []string{"https://example.com", "example.com:443", "example.com/", "user@example.com",
+		"Example.com", "exa mple.com"} {
+		assert.False(t, isValidPasskeyRelyingPartyID(id), id)
+	}
 }
