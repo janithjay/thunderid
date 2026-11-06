@@ -1,7 +1,7 @@
 # SDK Development Specification
 
 - **Status:** Draft
-- **Version:** 0.10
+- **Version:** 0.11
 - **Related documents:**
   [threat-model.md](threat-model.md),
   [#5305](https://github.com/thunder-id/thunderid/issues/5305),
@@ -437,9 +437,9 @@ Requirements:
    decision, and the token needs the permissions the server requires for that resource.
 2. The management API can run on a different host from the authorization server. The request
    URL for each resource MUST come from, in order: an explicit URL passed to the call, then an
-   `endpoints` override for that resource's collection (`applications`, `users`, `agents`),
-   then `baseUrl` followed by the collection path. A single resource is addressed as the
-   collection URL followed by its identifier.
+   `endpoints` override for that resource's collection (`applications`, `users`, `agents`,
+   `sessions`), then `baseUrl` followed by the collection path. A single resource is addressed
+   as the collection URL followed by its identifier.
 3. The transport MUST be replaceable by the application through a `fetcher`. A `fetcher` passed
    to a single call takes precedence over `http.fetcher` supplied at initialization, which takes
    precedence over the SDK's default authenticated transport. `http.fetcher` applies to
@@ -455,6 +455,57 @@ Requirements:
    NOT reuse a type name the SDK already uses for the authenticated user.
 7. HTTP 403 and 404 MUST surface as distinct API error codes, so a caller can tell a missing
    permission from a missing resource.
+
+Sessions are also a management resource, with their own operations. A session is created by a
+sign-in, never through the API, so it has no create, get, or update:
+
+| Operation | Contract |
+|---|---|
+| List sessions | Returns one page of live SSO sessions, with the total count. Takes exactly one of `userId` or `appId`, and accepts `limit` and `offset`. Each session carries its participating applications and the recorded client metadata. A sign-in that created no SSO session is not listed, so the list is not a complete record of where a user is signed in. |
+| Revoke session | Ends one session by identifier. Returns nothing. A session that is already gone succeeds. |
+| Revoke user sessions | Ends every session of one user, given `userId`. Returns nothing. |
+
+The requirements above apply to them, with `sessions` as the collection. Revoking a session
+ends it on the server the way sign-out does. The SDK MUST NOT clear its own local session state
+as a result, even when the revoked session is the signed-in user's.
+
+#### Self session management
+
+Self session management lets a signed-in user see where they are signed in and end those
+sessions. It uses the self-service routes under `/users/me/sessions`, so it needs no
+administrative permission. It is optional: an SDK MAY ship it, and one that does MUST follow
+this section.
+
+| Operation | Contract |
+|---|---|
+| List my sessions | Returns one page of the signed-in user's live SSO sessions, with the total count. Accepts `limit` and `offset`. Each session carries its participating applications, the recorded client metadata, and whether it is the session the access token belongs to. |
+| Revoke my session | Ends one of the user's sessions by identifier. Returns nothing. A session that is gone, or that belongs to another user, is reported as not found. |
+| Revoke my sessions | Ends every session of the user, or every session except the current one when asked to keep it. Returns nothing. |
+
+Requirements:
+
+1. Every request is sent through the SDK's authenticated transport with the user's access
+   token. The server takes the user from the token, so the SDK MUST NOT send a user identifier.
+2. The request URL comes from an explicit URL passed to the call, then the `usersMeSessions`
+   endpoint override, then `baseUrl` followed by `/users/me/sessions`. A single session is
+   addressed as that URL followed by its identifier.
+3. A `fetcher` passed to a call replaces the SDK's authenticated transport for that call.
+   Requirements 5 and 7 of [Management operations](#management-operations) apply.
+4. Which session is the current one comes only from the server's `isCurrent` field. The SDK MUST
+   NOT infer it from local state, the device, or the order of the list.
+5. Keeping the current session is the server's decision. When the server refuses because the
+   access token identifies no session, the SDK MUST report the failure and MUST NOT retry
+   without the option, since that would sign the user out.
+6. The server refuses a revocation made with a delegated token. The SDK reports that as the
+   permission error it is and does not retry it.
+7. The SDK MUST NOT clear its own local session state after a revocation, including one that
+   ends the current session. The application decides whether to sign the user out.
+8. `userAgent` is text the client sent and the server did not check. The SDK MUST render it, and
+   any device or browser name derived from it, as text only. A derived name is a display aid and
+   MUST NOT be used to decide which session is the user's.
+9. A UI SDK ships an active-sessions component with a `Base` variant. It lists the first page,
+   marks the current session, asks for confirmation before each revocation, and treats a
+   session reported as not found as already ended by refreshing the list.
 
 #### Self user attribute verification
 
@@ -1240,6 +1291,29 @@ server recorded and nothing else.
 - **AC10.6:** Given a changed email address or mobile number, when the profile saves it, then
   it shows the stored value and its reported status and waits for Verify before starting a flow.
 
+### R11. Self session management that leaves the decisions to the server
+
+**Requirement:** As a developer whose users want to see where they are signed in, I want the SDK
+to list a user's own sessions and end them, so my application shows what the server recorded
+and never signs a user out by mistake.
+
+**Acceptance criteria:**
+
+- **AC11.1:** Given a signed-in user, when their sessions are listed or revoked, then the
+  request carries the access token and no user identifier.
+- **AC11.2:** Given a `usersMeSessions` endpoint override, when a session operation runs, then
+  the request goes to that URL instead of `baseUrl` followed by `/users/me/sessions`.
+- **AC11.3:** Given a listed session, when the SDK marks the current one, then it uses the
+  server's `isCurrent` field only.
+- **AC11.4:** Given a request to revoke every other session, when the server refuses because
+  the token identifies no session, then the SDK reports the failure and revokes nothing.
+- **AC11.5:** Given a revocation that succeeds, when it returns, then the SDK's local session
+  state is unchanged.
+- **AC11.6:** Given a `userAgent` that contains markup, when the active-sessions component
+  shows it, then it appears as text.
+- **AC11.7:** Given a session reported as not found, when the active-sessions component
+  revokes it, then it refreshes the list and shows no error.
+
 ## Change log
 
 | Version | Date | Change |
@@ -1254,3 +1328,4 @@ server recorded and nothing else.
 | 0.8 | 2026-10-26 | `authorizationDetails` configuration key (RFC 9396), sent on the authorization, silent sign-in, CIBA, and `client_credentials` requests. Granted details surfaced on the token response and the access token. Consent rendering of authorization details elements for SDKs that render consent, and decisions only in server-rendered consent. |
 | 0.9 | 2026-11-03 | Self user attribute verification added as an optional capability (R10). |
 | 0.10 | 2026-11-10 | The built-in profile waits for Verify after a contact save instead of starting verification by itself (AC10.6). |
+| 0.11 | 2026-11-13 | Session management operations list sessions by user or application, revoke one session, and revoke a user's sessions. Self session management as the signed-in user lists their own sessions, revokes one, and revokes all or all but the current one (R11). |
