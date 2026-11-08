@@ -471,6 +471,20 @@ var (
 		},
 	}
 
+	// ErrOUHandleNotGenerated is returned when no organization unit handle can be generated from the name.
+	ErrOUHandleNotGenerated = tidcommon.ServiceError{
+		Type: tidcommon.ClientErrorType,
+		Code: "FET-1138",
+		Error: tidcommon.I18nMessage{
+			Key:          "flows.executor.errors.ou_handle_not_generated",
+			DefaultValue: "Organization unit handle required",
+		},
+		ErrorDescription: tidcommon.I18nMessage{
+			Key:          "flows.executor.errors.ou_handle_not_generated_desc",
+			DefaultValue: "A handle could not be created from the organization unit name. Enter a handle",
+		},
+	}
+
 	// ErrOUCreationPrereqFailed is returned when prerequisites validation fails for OU creation.
 	ErrOUCreationPrereqFailed = tidcommon.ServiceError{
 		Type: tidcommon.ClientErrorType,

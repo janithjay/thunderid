@@ -14,6 +14,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/core"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	systemutils "github.com/thunder-id/thunderid/internal/system/utils"
 )
 
 const (
@@ -58,6 +59,7 @@ func newOUExecutor(
 		defaultInputs, []providers.Input{}, &providers.ExecutorMeta{
 			SupportedProperties: []providers.ExecutorSupportedProperties{
 				{Property: "parentOuId"},
+				{Property: propertyKeyGenerateOUHandle},
 			},
 		})
 
@@ -109,14 +111,26 @@ func (o *ouExecutor) Execute(ctx *providers.NodeContext) (*providers.ExecutorRes
 		}
 	}
 
-	if !o.HasRequiredInputs(ctx, execResp) {
+	if !o.hasRequiredInputs(ctx, execResp) {
 		logger.Debug(ctx.Context, "Required inputs for OU creation is not provided")
 		execResp.Status = providers.ExecUserInputRequired
 		return execResp, nil
 	}
 
+	handle := ctx.UserInputs[userInputOuHandle]
+	if handle == "" && isOUHandleGenerationEnabled(ctx) {
+		handle = systemutils.GenerateHandle(ctx.UserInputs[userInputOuName])
+		if handle == "" {
+			logger.Debug(ctx.Context, "Could not generate an organization unit handle from the name")
+			execResp.Status = providers.ExecUserInputRequired
+			execResp.Inputs = o.GetRequiredInputs(ctx)
+			execResp.Error = &ErrOUHandleNotGenerated
+			return execResp, nil
+		}
+	}
+
 	// Create the OU using the OU service.
-	ouRequest, err := o.getOrganizationUnitRequest(ctx)
+	ouRequest, err := o.getOrganizationUnitRequest(ctx, handle)
 	if err != nil {
 		logger.Error(ctx.Context, "Failed to build organization unit request",
 			log.String("error", err.Error()))
@@ -162,13 +176,37 @@ func (o *ouExecutor) Execute(ctx *providers.NodeContext) (*providers.ExecutorRes
 	return execResp, nil
 }
 
-// getOrganizationUnitRequest constructs an OrganizationUnitRequest from the NodeContext.
+// hasRequiredInputs checks the required inputs for OU creation. When the node generates the handle,
+// a missing handle does not count as a missing input.
+func (o *ouExecutor) hasRequiredInputs(ctx *providers.NodeContext, execResp *providers.ExecutorResponse) bool {
+	if o.HasRequiredInputs(ctx, execResp) {
+		return true
+	}
+	if !isOUHandleGenerationEnabled(ctx) {
+		return false
+	}
+	for _, input := range execResp.Inputs {
+		if input.Identifier != userInputOuHandle {
+			return false
+		}
+	}
+	execResp.Inputs = nil
+	return true
+}
+
+// isOUHandleGenerationEnabled reports whether the node generates the OU handle from the name.
+func isOUHandleGenerationEnabled(ctx *providers.NodeContext) bool {
+	enabled, _ := ctx.NodeProperties[propertyKeyGenerateOUHandle].(bool)
+	return enabled
+}
+
+// getOrganizationUnitRequest constructs an OrganizationUnitRequest from the NodeContext and the handle.
 func (o *ouExecutor) getOrganizationUnitRequest(
-	ctx *providers.NodeContext,
+	ctx *providers.NodeContext, handle string,
 ) (providers.OrganizationUnitRequestWithID, error) {
 	ouRequest := providers.OrganizationUnitRequestWithID{
 		Name:        ctx.UserInputs[userInputOuName],
-		Handle:      ctx.UserInputs[userInputOuHandle],
+		Handle:      handle,
 		Description: ctx.UserInputs[userInputOuDesc],
 	}
 
