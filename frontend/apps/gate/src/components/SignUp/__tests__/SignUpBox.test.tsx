@@ -58,6 +58,7 @@ const mockHandleSubmit = vi.fn().mockResolvedValue(undefined);
 const mockHandleInputChange = vi.fn();
 
 interface MockSignUpRenderProps {
+  additionalData?: Record<string, string>;
   values: Record<string, string>;
   fieldErrors: Record<string, string>;
   error: {message: string} | null;
@@ -134,6 +135,84 @@ describe('SignUpBox', () => {
   it('renders without crashing', () => {
     const {container} = render(<SignUpBox />);
     expect(container).toBeInTheDocument();
+  });
+
+  describe('organization handle on submit', () => {
+    const renderPrompt = (values: Record<string, string>, withHandleField = true): void => {
+      mockSignUpRenderProps = createMockSignUpRenderProps({
+        values,
+        components: [
+          {
+            id: 'block',
+            type: 'BLOCK',
+            components: [
+              {id: 'name', type: 'TEXT_INPUT', ref: 'ouName', label: 'Organization name'},
+              ...(withHandleField
+                ? [{id: 'handle', type: 'TEXT_INPUT', ref: 'ouHandle', label: 'Organization handle'}]
+                : []),
+              {id: 'submit-btn', type: 'ACTION', eventType: 'SUBMIT', label: 'Create', variant: 'PRIMARY'},
+            ],
+          },
+        ],
+      });
+      render(<SignUpBox />);
+    };
+
+    it('shows the generated handle instead of submitting when the handle is empty', () => {
+      renderPrompt({ouName: 'Northstar Logistics', ouHandle: ''});
+
+      fireEvent.click(screen.getByRole('button', {name: 'Create'}));
+
+      expect(mockHandleInputChange).toHaveBeenCalledWith('ouHandle', 'northstar-logistics');
+      expect(mockHandleSubmit).not.toHaveBeenCalled();
+    });
+
+    it('puts a suggested handle and the submitted name back in the form', () => {
+      mockSignUpRenderProps = createMockSignUpRenderProps({
+        additionalData: {suggestedOuHandle: 'northstar-372', submittedOuName: 'Northstar'},
+        components: [{id: 'handle', type: 'TEXT_INPUT', ref: 'ouHandle', label: 'Organization handle'}],
+      });
+      render(<SignUpBox />);
+
+      expect(mockHandleInputChange).toHaveBeenCalledWith('ouName', 'Northstar');
+      expect(mockHandleInputChange).toHaveBeenCalledWith('ouHandle', 'northstar-372');
+    });
+
+    it('ignores a suggestion on a prompt with no handle field', () => {
+      mockSignUpRenderProps = createMockSignUpRenderProps({
+        additionalData: {suggestedOuHandle: 'northstar-372', submittedOuName: 'Northstar'},
+        components: [{id: 'email', type: 'EMAIL_INPUT', ref: 'email', label: 'Email'}],
+      });
+      render(<SignUpBox />);
+
+      expect(mockHandleInputChange).not.toHaveBeenCalled();
+    });
+
+    it('submits a handle that is already filled in', async () => {
+      renderPrompt({ouName: 'Northstar Logistics', ouHandle: 'my-handle'});
+
+      fireEvent.click(screen.getByRole('button', {name: 'Create'}));
+
+      await waitFor(() => expect(mockHandleSubmit).toHaveBeenCalled());
+      expect(mockHandleInputChange).not.toHaveBeenCalled();
+    });
+
+    it('submits when no handle can be generated from the name', async () => {
+      renderPrompt({ouName: '', ouHandle: ''});
+
+      fireEvent.click(screen.getByRole('button', {name: 'Create'}));
+
+      await waitFor(() => expect(mockHandleSubmit).toHaveBeenCalled());
+    });
+
+    it('submits a prompt with no handle field', async () => {
+      renderPrompt({ouName: 'Northstar Logistics'}, false);
+
+      fireEvent.click(screen.getByRole('button', {name: 'Create'}));
+
+      await waitFor(() => expect(mockHandleSubmit).toHaveBeenCalled());
+      expect(mockHandleInputChange).not.toHaveBeenCalled();
+    });
   });
 
   it('shows loading spinner when components is null', () => {

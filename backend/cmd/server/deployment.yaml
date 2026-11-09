@@ -84,3 +84,5 @@ jwt:
 passkey:
   allowed_origins:
     - "https://localhost:8090"
+
+

@@ -11,6 +11,7 @@ import {MANAGED_RESOURCES, type ManagedResource} from '../configs/RouteConfig';
 const CATALOG_RESOURCES: Record<ManagedResource, string> = {
   agents: 'agent',
   groups: 'group',
+  organizationUnits: 'ou',
   roles: 'role',
   users: 'user',
 };

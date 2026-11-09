@@ -18,6 +18,8 @@ import {useRef, useState} from 'react';
 import {Trans, useTranslation} from 'react-i18next';
 import {useNavigate} from 'react-router';
 import RouteConfig from '../../configs/RouteConfig';
+import {getMissingOuHandle, OU_HANDLE_FIELD} from '../OuHandle/ouHandle';
+import OuHandleSuggestion from '../OuHandle/OuHandleSuggestion';
 
 export default function SignUpBox(): JSX.Element {
   const navigate = useNavigate();
@@ -138,7 +140,17 @@ export default function SignUpBox(): JSX.Element {
       logoDisplay={!isDesignEnabled ? {xs: 'flex', md: 'none'} : {display: 'none'}}
     >
       <SignUp afterSignUpUrl={afterSignUpUrl}>
-        {({values, fieldErrors, error, touched, handleInputChange, handleSubmit, isLoading, components}: any) => {
+        {({
+          additionalData,
+          values,
+          fieldErrors,
+          error,
+          touched,
+          handleInputChange,
+          handleSubmit,
+          isLoading,
+          components,
+        }: any) => {
           const renderComponents = components as EmbeddedFlowComponent[] | undefined;
 
           if (!renderComponents) {
@@ -184,6 +196,12 @@ export default function SignUpBox(): JSX.Element {
 
           return (
             <>
+              <OuHandleSuggestion
+                additionalData={additionalData as Record<string, unknown> | undefined}
+                components={renderComponents}
+                values={(values as Record<string, string>) ?? {}}
+                onChange={handleInputChange as (name: string, value: string) => void}
+              />
               {error && (
                 <Alert severity="error" sx={{mb: 2}}>
                   <AlertTitle>{t('signup:errors.signup.failed.message')}</AlertTitle>
@@ -211,6 +229,15 @@ export default function SignUpBox(): JSX.Element {
                       onSubmit={(action, inputs) => {
                         const isTrigger =
                           action.eventType === EmbeddedFlowEventType.Trigger || action.eventType === 'TRIGGER';
+                        const missingHandle = getMissingOuHandle(
+                          action,
+                          renderComponents,
+                          (values as Record<string, string>) ?? {},
+                        );
+                        if (missingHandle) {
+                          (handleInputChange as (name: string, value: string) => void)(OU_HANDLE_FIELD, missingHandle);
+                          return;
+                        }
                         void (
                           handleSubmit as (
                             a: EmbeddedFlowComponent,
