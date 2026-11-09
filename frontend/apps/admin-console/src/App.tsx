@@ -3,6 +3,7 @@
 
 import {PageLoader} from '@thunderid/components';
 import {GroupCreateProvider} from '@thunderid/configure-groups';
+import {OrganizationUnitProvider} from '@thunderid/configure-organization-units';
 import {RoleCreateProvider} from '@thunderid/configure-roles';
 import {RoutesProvider, ToastProvider} from '@thunderid/contexts';
 import {ProtectedRoute} from '@thunderid/react-router';
@@ -18,6 +19,15 @@ const AgentsListPage = lazy(() => import('@thunderid/configure-agents').then((m)
 const CreateGroupPage = lazy(() => import('@thunderid/configure-groups').then((m) => ({default: m.CreateGroupPage})));
 const GroupEditPage = lazy(() => import('@thunderid/configure-groups').then((m) => ({default: m.GroupEditPage})));
 const GroupsListPage = lazy(() => import('@thunderid/configure-groups').then((m) => ({default: m.GroupsListPage})));
+const CreateOrganizationUnitPage = lazy(() =>
+  import('@thunderid/configure-organization-units').then((m) => ({default: m.CreateOrganizationUnitPage})),
+);
+const OrganizationUnitEditPage = lazy(() =>
+  import('@thunderid/configure-organization-units').then((m) => ({default: m.OrganizationUnitEditPage})),
+);
+const OrganizationUnitsListPage = lazy(() =>
+  import('@thunderid/configure-organization-units').then((m) => ({default: m.OrganizationUnitsListPage})),
+);
 const CreateRolePage = lazy(() => import('@thunderid/configure-roles').then((m) => ({default: m.CreateRolePage})));
 const RoleEditPage = lazy(() => import('@thunderid/configure-roles').then((m) => ({default: m.RoleEditPage})));
 const RolesListPage = lazy(() => import('@thunderid/configure-roles').then((m) => ({default: m.RolesListPage})));
@@ -49,6 +59,22 @@ export default function App(): JSX.Element {
                 <Route path={`${ROUTE_SEGMENTS.groups}/:groupId`} element={<GroupEditPage />} />
                 <Route path={ROUTE_SEGMENTS.roles} element={<RolesListPage />} />
                 <Route path={`${ROUTE_SEGMENTS.roles}/:roleId`} element={<RoleEditPage />} />
+              </Route>
+              <Route
+                path={RouteConfig.organizationUnits.list()}
+                element={
+                  <ProtectedRoute>
+                    <OrganizationUnitProvider />
+                  </ProtectedRoute>
+                }
+              >
+                <Route element={<AdminLayout />}>
+                  <Route index element={<OrganizationUnitsListPage />} />
+                  <Route path=":id" element={<OrganizationUnitEditPage />} />
+                </Route>
+                <Route path="create" element={<FullScreenLayout />}>
+                  <Route index element={<CreateOrganizationUnitPage />} />
+                </Route>
               </Route>
               <Route
                 path={RouteConfig.users.add()}

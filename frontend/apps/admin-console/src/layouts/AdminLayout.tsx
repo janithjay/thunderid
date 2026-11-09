@@ -16,6 +16,7 @@ import useVisibleResources from '../hooks/useVisibleResources';
 const RESOURCE_LABELS: Record<ManagedResource, string> = {
   agents: 'Agents',
   groups: 'Groups',
+  organizationUnits: 'Organization units',
   roles: 'Roles',
   users: 'Users',
 };
@@ -23,6 +24,7 @@ const RESOURCE_LABELS: Record<ManagedResource, string> = {
 const RESOURCE_ICONS: Record<ManagedResource, JSX.Element> = {
   agents: <Bot />,
   groups: <Group />,
+  organizationUnits: <Building2 />,
   roles: <ShieldCheck />,
   users: <UsersRound />,
 };

@@ -473,7 +473,7 @@ func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_UserInputRequired
 			name:               "Generated and suffixed handles already exist",
 			userInputs:         map[string]string{userInputOuName: "Engineering"},
 			expectedInputs:     []string{userInputOuName, userInputOuHandle},
-			expectedError:      &ErrOUHandleConflict,
+			expectedError:      &ErrOUHandleSuggested,
 			createOUError:      &providers.ErrorOrganizationUnitHandleConflict,
 			expectCreateCalled: true,
 		},
@@ -541,6 +541,44 @@ func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_AddsSuffixWhenTak
 	suite.Equal(providers.ExecComplete, result.Status)
 	suite.Equal(testOUID, result.RuntimeData[ouIDKey])
 	suite.mockOUService.AssertNumberOfCalls(suite.T(), "CreateOrganizationUnit", 2)
+}
+
+func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_SuggestsHandleWhenShownHandleTaken() {
+	ctx := &providers.NodeContext{
+		ExecutionID:    "flow-123",
+		FlowType:       providers.FlowTypeRegistration,
+		UserInputs:     map[string]string{userInputOuName: "Engineering", userInputOuHandle: "engineering"},
+		RuntimeData:    map[string]string{},
+		NodeProperties: map[string]interface{}{propertyKeyGenerateOUHandle: true},
+	}
+	suite.mockOUService.On("CreateOrganizationUnit", mock.Anything, mock.Anything).
+		Return(providers.OrganizationUnit{}, &providers.ErrorOrganizationUnitHandleConflict).Once()
+
+	result, err := suite.executor.Execute(ctx)
+
+	suite.NoError(err)
+	suite.Equal(providers.ExecUserInputRequired, result.Status)
+	suite.Equal(&ErrOUHandleSuggested, result.Error)
+	suite.Regexp(`^engineering-[1-9][0-9]{2}$`, result.AdditionalData[additionalDataSuggestedOUHandle])
+	suite.Equal("Engineering", result.AdditionalData[additionalDataSubmittedOUName])
+}
+
+func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_NoSuggestionForEnteredHandle() {
+	ctx := &providers.NodeContext{
+		ExecutionID:    "flow-123",
+		FlowType:       providers.FlowTypeRegistration,
+		UserInputs:     map[string]string{userInputOuName: "Engineering", userInputOuHandle: "my-team"},
+		RuntimeData:    map[string]string{},
+		NodeProperties: map[string]interface{}{propertyKeyGenerateOUHandle: true},
+	}
+	suite.mockOUService.On("CreateOrganizationUnit", mock.Anything, mock.Anything).
+		Return(providers.OrganizationUnit{}, &providers.ErrorOrganizationUnitHandleConflict).Once()
+
+	result, err := suite.executor.Execute(ctx)
+
+	suite.NoError(err)
+	suite.Equal(&ErrOUHandleConflict, result.Error)
+	suite.Empty(result.AdditionalData)
 }
 
 func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_ConflictNotRetried() {

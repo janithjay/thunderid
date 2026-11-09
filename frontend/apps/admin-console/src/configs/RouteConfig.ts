@@ -3,6 +3,7 @@
 
 import type {AgentRoutePaths} from '@thunderid/configure-agents';
 import type {GroupRoutePaths} from '@thunderid/configure-groups';
+import type {OrganizationUnitRoutePaths} from '@thunderid/configure-organization-units';
 import type {RoleRoutePaths} from '@thunderid/configure-roles';
 import type {UserRoutePaths} from '@thunderid/configure-users';
 
@@ -16,14 +17,18 @@ import type {UserRoutePaths} from '@thunderid/configure-users';
  *
  * @public
  */
-export type RouteConfig = UserRoutePaths & AgentRoutePaths & GroupRoutePaths & RoleRoutePaths;
+export type RouteConfig = UserRoutePaths &
+  AgentRoutePaths &
+  GroupRoutePaths &
+  RoleRoutePaths &
+  OrganizationUnitRoutePaths;
 
 /**
  * The resources the Admin Console manages, in navigation order.
  */
-export type ManagedResource = 'agents' | 'groups' | 'roles' | 'users';
+export type ManagedResource = 'agents' | 'groups' | 'organizationUnits' | 'roles' | 'users';
 
-export const MANAGED_RESOURCES: ManagedResource[] = ['users', 'agents', 'groups', 'roles'];
+export const MANAGED_RESOURCES: ManagedResource[] = ['users', 'agents', 'groups', 'roles', 'organizationUnits'];
 
 /**
  * Static path segment for each domain, with no leading slash.
@@ -38,6 +43,7 @@ export const ROUTE_SEGMENTS = {
   agents: 'agents',
   groups: 'groups',
   roles: 'roles',
+  organizationUnits: 'organization-units',
 } as const;
 
 const RouteConfig: RouteConfig = {
@@ -60,6 +66,11 @@ const RouteConfig: RouteConfig = {
     list: () => `/${ROUTE_SEGMENTS.roles}`,
     detail: (id) => `/${ROUTE_SEGMENTS.roles}/${id}`,
     create: () => `/${ROUTE_SEGMENTS.roles}/create`,
+  },
+  organizationUnits: {
+    list: () => `/${ROUTE_SEGMENTS.organizationUnits}`,
+    detail: (id) => `/${ROUTE_SEGMENTS.organizationUnits}/${id}`,
+    create: () => `/${ROUTE_SEGMENTS.organizationUnits}/create`,
   },
 };
 

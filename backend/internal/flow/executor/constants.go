@@ -293,3 +293,10 @@ const (
 	contactMask               = "•••"
 	maskedMobileVisibleDigits = 2
 )
+
+// Additional data that returns a new handle and the submitted name to the prompt when a generated
+// handle is taken.
+const (
+	additionalDataSuggestedOUHandle = "suggestedOuHandle"
+	additionalDataSubmittedOUName   = "submittedOuName"
+)

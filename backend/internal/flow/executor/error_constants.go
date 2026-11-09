@@ -1844,6 +1844,20 @@ var (
 			DefaultValue: "A handle could not be created from the organization unit name. Enter a handle",
 		},
 	}
+
+	// ErrOUHandleSuggested is returned when a generated handle is taken and another is suggested.
+	ErrOUHandleSuggested = tidcommon.ServiceError{
+		Type: tidcommon.ClientErrorType,
+		Code: "FET-1139",
+		Error: tidcommon.I18nMessage{
+			Key:          "flows.executor.errors.ou_handle_suggested",
+			DefaultValue: "That organization handle is taken",
+		},
+		ErrorDescription: tidcommon.I18nMessage{
+			Key:          "flows.executor.errors.ou_handle_suggested_desc",
+			DefaultValue: "A number was added to make it unique. Change it if you want, then continue.",
+		},
+	}
 )
 
 // errForEntityCategory returns a copy of err whose messages name the entity category they are
