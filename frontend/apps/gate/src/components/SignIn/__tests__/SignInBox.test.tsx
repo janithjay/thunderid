@@ -154,6 +154,43 @@ describe('SignInBox', () => {
     expect(container).toBeInTheDocument();
   });
 
+  describe('organization handle in a sign-up called from sign-in', () => {
+    const ouPrompt = (): MockFlowComponent[] =>
+      [
+        {
+          id: 'block',
+          type: 'BLOCK',
+          components: [
+            {id: 'name', type: 'TEXT_INPUT', ref: 'ouName', label: 'Organization name'},
+            {id: 'handle', type: 'TEXT_INPUT', ref: 'ouHandle', label: 'Organization handle'},
+            {id: 'submit-btn', type: 'ACTION', eventType: 'SUBMIT', label: 'Create', variant: 'PRIMARY'},
+          ],
+        },
+      ] as MockFlowComponent[];
+
+    it('shows the generated handle instead of submitting when the handle is empty', () => {
+      mockSignInRenderProps = createMockSignInRenderProps({components: ouPrompt()});
+      render(<SignInBox />);
+
+      fireEvent.change(screen.getByLabelText(/Organization name/), {target: {value: 'Northstar Logistics'}});
+      fireEvent.click(screen.getByRole('button', {name: 'Create'}));
+
+      expect(screen.getByLabelText(/Organization handle/)).toHaveValue('northstar-logistics');
+      expect(mockOnSubmit).not.toHaveBeenCalled();
+    });
+
+    it('shows a handle suggested by the server', () => {
+      mockSignInRenderProps = createMockSignInRenderProps({
+        components: ouPrompt(),
+        additionalData: {suggestedOuHandle: 'northstar-372', submittedOuName: 'Northstar'},
+      });
+      render(<SignInBox />);
+
+      expect(screen.getByLabelText(/Organization name/)).toHaveValue('Northstar');
+      expect(screen.getByLabelText(/Organization handle/)).toHaveValue('northstar-372');
+    });
+  });
+
   it('shows loading spinner when isLoading is true', () => {
     mockSignInRenderProps = createMockSignInRenderProps({
       isLoading: true,

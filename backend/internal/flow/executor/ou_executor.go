@@ -155,6 +155,15 @@ func (o *ouExecutor) Execute(ctx *providers.NodeContext) (*providers.ExecutorRes
 				execResp.Error = &ErrOUNameConflict
 			case providers.ErrorOrganizationUnitHandleConflict.Code:
 				execResp.Error = &ErrOUHandleConflict
+				if isOUHandleGenerationEnabled(ctx) && handle == systemutils.GenerateHandle(ouRequest.Name) {
+					suggested, err := systemutils.AddRandomHandleSuffix(handle)
+					if err != nil {
+						return nil, err
+					}
+					execResp.AdditionalData[additionalDataSuggestedOUHandle] = suggested
+					execResp.AdditionalData[additionalDataSubmittedOUName] = ouRequest.Name
+					execResp.Error = &ErrOUHandleSuggested
+				}
 			default:
 				execResp.Error = tidcommon.CustomServiceError(ErrOUCreationFailed, tidcommon.I18nMessage{
 					Key:          ErrOUCreationFailed.ErrorDescription.Key,
