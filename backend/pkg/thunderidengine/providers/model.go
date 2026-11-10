@@ -1441,6 +1441,8 @@ type Input struct {
 	Options     []string         `json:"options,omitempty"`
 	DisplayName string           `json:"-"`
 	Validation  []ValidationRule `json:"validation,omitempty"`
+	// Hint is shown with a prompted input in the meta component. Prompted inputs only.
+	Hint string `json:"-"`
 	// OneTimeUse indicates that the input can only be consumed once
 	OneTimeUse bool `json:"oneTimeUse,omitempty"`
 	// DefaultValue is written to the flow context for a missing input and returned with a prompted input.

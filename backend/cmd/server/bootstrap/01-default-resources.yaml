@@ -6631,6 +6631,8 @@ translations:
     forms.organization.fields.name.label: Organization Name
     forms.organization.fields.name.placeholder: Enter your organization's name
     forms.organization.fields.handle.label: Organization Handle
+    forms.organization.fields.handle.generated_hint: Generated this handle from organization name. Change it if you want, then continue.
+    forms.organization.fields.handle.suggested_hint: The handle generated from your organization name is already taken, this is suggested handle. Change it if you want, then continue.
     forms.organization.fields.handle.placeholder: Leave empty to make one from the name
     forms.organization.actions.submit.label: Create Organization
     forms.registration_choice.title: Get Started

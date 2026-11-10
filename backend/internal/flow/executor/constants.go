@@ -258,7 +258,8 @@ const (
 	// element is optional.
 	propertyKeyConsentFailOnDeny = "failOnDeny"
 	// propertyKeyGenerateOUHandle, when set to boolean true on an OU creation node, makes the executor
-	// generate the organization unit handle from the name when the handle is not provided.
+	// generate the organization unit handle from the name when the handle is not provided, and return
+	// it to the prompt for review before the organization unit is created.
 	propertyKeyGenerateOUHandle = "generateOuHandle"
 
 	propertyKeyResourceType = "resourceType"

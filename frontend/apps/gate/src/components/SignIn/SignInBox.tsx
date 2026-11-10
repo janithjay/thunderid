@@ -9,6 +9,7 @@ import {Box, Alert, CircularProgress, Link, Typography} from '@wso2/oxygen-ui';
 import type {JSX} from 'react';
 import {useTranslation} from 'react-i18next';
 import useFlowForm from '../../hooks/useFlowForm';
+import FlowInputPrefill from '../FlowInputPrefill/FlowInputPrefill';
 
 export default function SignInBox(): JSX.Element {
   const {resolve, resolveAll} = useTemplateLiteralResolver();
@@ -58,6 +59,7 @@ export default function SignInBox(): JSX.Element {
                 if (renderComponents.length > 0) {
                   return (
                     <Box sx={{display: 'flex', flexDirection: 'column', gap: 2}}>
+                      <FlowInputPrefill components={renderComponents} values={formInputs} onChange={updateInput} />
                       {renderComponents.map((component: EmbeddedFlowComponent, index: number) => (
                         <FlowComponentRenderer
                           key={component.id ?? index}

@@ -18,6 +18,7 @@ import {useRef, useState} from 'react';
 import {Trans, useTranslation} from 'react-i18next';
 import {useNavigate} from 'react-router';
 import RouteConfig from '../../configs/RouteConfig';
+import FlowInputPrefill from '../FlowInputPrefill/FlowInputPrefill';
 
 export default function SignUpBox(): JSX.Element {
   const navigate = useNavigate();
@@ -184,6 +185,11 @@ export default function SignUpBox(): JSX.Element {
 
           return (
             <>
+              <FlowInputPrefill
+                components={renderComponents}
+                values={(values as Record<string, string>) ?? {}}
+                onChange={handleInputChange as (name: string, value: string) => void}
+              />
               {error && (
                 <Alert severity="error" sx={{mb: 2}}>
                   <AlertTitle>{t('signup:errors.signup.failed.message')}</AlertTitle>

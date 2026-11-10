@@ -121,6 +121,11 @@ func (n *promptNode) Execute(ctx *providers.NodeContext) (*common.NodeResponse, 
 		return nil, svcErr
 	}
 
+	if n.applyForwardedValuesRePrompt(ctx, nodeResp) {
+		logger.Debug(ctx.Context, "Returning forwarded input values for review")
+		return nodeResp, nil
+	}
+
 	if n.resolvePromptInputs(ctx, nodeResp) {
 		logger.Debug(ctx.Context, "All required inputs and actions are available")
 		if n.applyValidationFailureRePrompt(ctx, nodeResp) {
@@ -221,6 +226,46 @@ func (n *promptNode) applyValidationFailureRePrompt(ctx *providers.NodeContext, 
 	}
 
 	nodeResp.FieldErrors = fieldErrors
+	nodeResp.Status = common.NodeStatusIncomplete
+	nodeResp.Type = common.NodeResponseTypeView
+	if ctx.Verbose && n.GetMeta() != nil {
+		trimmed := n.trimMetaToRequestedInputs(n.meta, nodeResp.Inputs, nodeResp.Actions)
+		nodeResp.Meta = n.appendSyntheticMetaComponents(trimmed, nodeResp.Inputs)
+	}
+	return true
+}
+
+// applyForwardedValuesRePrompt asks again for the prompt inputs that have a forwarded value and returns
+// each value as the input's default. It returns false when no forwarded value belongs to this prompt.
+func (n *promptNode) applyForwardedValuesRePrompt(ctx *providers.NodeContext, nodeResp *common.NodeResponse) bool {
+	values, _ := ctx.ForwardedData[common.ForwardedDataKeyInputValues].(map[string]string)
+	if len(values) == 0 {
+		return false
+	}
+
+	hints, _ := ctx.ForwardedData[common.ForwardedDataKeyInputHints].(map[string]string)
+	allInputs := n.getAllInputs()
+	reviewInputs := make([]providers.Input, 0, len(allInputs))
+	otherInputs := make([]providers.Input, 0, len(allInputs))
+	for _, input := range allInputs {
+		value, forwarded := values[input.Identifier]
+		if !forwarded {
+			otherInputs = append(otherInputs, input)
+			continue
+		}
+		delete(ctx.UserInputs, input.Identifier)
+		input.DefaultValue = value
+		input.Hint = hints[input.Identifier]
+		reviewInputs = append(reviewInputs, input)
+	}
+	if len(reviewInputs) == 0 {
+		return false
+	}
+
+	nodeResp.Inputs = reviewInputs
+	n.appendMissingInputs(ctx, nodeResp, otherInputs)
+	nodeResp.Actions = n.getAllActions()
+	ctx.CurrentAction = ""
 	nodeResp.Status = common.NodeStatusIncomplete
 	nodeResp.Type = common.NodeResponseTypeView
 	if ctx.Verbose && n.GetMeta() != nil {
@@ -807,7 +852,8 @@ func (n *promptNode) buildSyntheticComponentList(
 			needsRequired := input.Required && comp["required"] != true
 			needsPassword := input.Type == providers.InputTypePassword && comp["type"] != providers.InputTypePassword
 			needsValue := input.DefaultValue != "" && comp["value"] != input.DefaultValue
-			if needsRequired || needsPassword || needsValue {
+			needsHint := input.Hint != "" && comp["hint"] != input.Hint
+			if needsRequired || needsPassword || needsValue || needsHint {
 				cloned := make(map[string]interface{}, len(comp))
 				for k, v := range comp {
 					cloned[k] = v
@@ -820,6 +866,9 @@ func (n *promptNode) buildSyntheticComponentList(
 				}
 				if needsValue {
 					cloned["value"] = input.DefaultValue
+				}
+				if needsHint {
+					cloned["hint"] = input.Hint
 				}
 
 				promotions[ref] = cloned

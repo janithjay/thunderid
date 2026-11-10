@@ -534,6 +534,80 @@ func (_c *OrganizationUnitProviderMock_IsOrganizationUnitExists_Call) RunAndRetu
 	return _c
 }
 
+// IsOrganizationUnitHandleTaken provides a mock function for the type OrganizationUnitProviderMock
+func (_mock *OrganizationUnitProviderMock) IsOrganizationUnitHandleTaken(ctx context.Context, handle string, parent *string) (bool, *common.ServiceError) {
+	ret := _mock.Called(ctx, handle, parent)
+
+	if len(ret) == 0 {
+		panic("no return value specified for IsOrganizationUnitHandleTaken")
+	}
+
+	var r0 bool
+	var r1 *common.ServiceError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string) (bool, *common.ServiceError)); ok {
+		return returnFunc(ctx, handle, parent)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string) bool); ok {
+		r0 = returnFunc(ctx, handle, parent)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *string) *common.ServiceError); ok {
+		r1 = returnFunc(ctx, handle, parent)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(*common.ServiceError)
+		}
+	}
+	return r0, r1
+}
+
+// OrganizationUnitProviderMock_IsOrganizationUnitHandleTaken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IsOrganizationUnitHandleTaken'
+type OrganizationUnitProviderMock_IsOrganizationUnitHandleTaken_Call struct {
+	*mock.Call
+}
+
+// IsOrganizationUnitHandleTaken is a helper method to define mock.On call
+//   - ctx context.Context
+//   - handle string
+//   - parent *string
+func (_e *OrganizationUnitProviderMock_Expecter) IsOrganizationUnitHandleTaken(ctx any, handle any, parent any) *OrganizationUnitProviderMock_IsOrganizationUnitHandleTaken_Call {
+	return &OrganizationUnitProviderMock_IsOrganizationUnitHandleTaken_Call{Call: _e.mock.On("IsOrganizationUnitHandleTaken", ctx, handle, parent)}
+}
+
+func (_c *OrganizationUnitProviderMock_IsOrganizationUnitHandleTaken_Call) Run(run func(ctx context.Context, handle string, parent *string)) *OrganizationUnitProviderMock_IsOrganizationUnitHandleTaken_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 *string
+		if args[2] != nil {
+			arg2 = args[2].(*string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *OrganizationUnitProviderMock_IsOrganizationUnitHandleTaken_Call) Return(b bool, serviceError *common.ServiceError) *OrganizationUnitProviderMock_IsOrganizationUnitHandleTaken_Call {
+	_c.Call.Return(b, serviceError)
+	return _c
+}
+
+func (_c *OrganizationUnitProviderMock_IsOrganizationUnitHandleTaken_Call) RunAndReturn(run func(ctx context.Context, handle string, parent *string) (bool, *common.ServiceError)) *OrganizationUnitProviderMock_IsOrganizationUnitHandleTaken_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // IsParent provides a mock function for the type OrganizationUnitProviderMock
 func (_mock *OrganizationUnitProviderMock) IsParent(ctx context.Context, parentID string, childID string) (bool, *common.ServiceError) {
 	ret := _mock.Called(ctx, parentID, childID)

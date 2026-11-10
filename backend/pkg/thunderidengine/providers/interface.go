@@ -151,6 +151,8 @@ type OrganizationUnitProvider interface {
 	) (OrganizationUnit, *common.ServiceError)
 	IsParent(ctx context.Context, parentID, childID string) (bool, *common.ServiceError)
 	IsOrganizationUnitExists(ctx context.Context, id string) (bool, *common.ServiceError)
+	// IsOrganizationUnitHandleTaken reports whether the handle is in use under the parent, or at the root for nil.
+	IsOrganizationUnitHandleTaken(ctx context.Context, handle string, parent *string) (bool, *common.ServiceError)
 	GetOrganizationUnitChildren(
 		ctx context.Context, id string, limit, offset int, f *common.FilterGroup,
 	) (*OrganizationUnitListResponse, *common.ServiceError)

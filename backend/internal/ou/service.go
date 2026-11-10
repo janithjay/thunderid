@@ -57,6 +57,7 @@ type OrganizationUnitServiceInterface interface {
 		handlePath string,
 	) (OrganizationUnit, *tidcommon.ServiceError)
 	IsOrganizationUnitExists(ctx context.Context, id string) (bool, *tidcommon.ServiceError)
+	IsOrganizationUnitHandleTaken(ctx context.Context, handle string, parent *string) (bool, *tidcommon.ServiceError)
 	GetSystemOUID(ctx context.Context) (string, *tidcommon.ServiceError)
 	ResolveOwner(ctx context.Context, ouID, ouHandle string, errs OwnerErrors) (string, *tidcommon.ServiceError)
 	ResolveOwnerForUpdate(
@@ -625,6 +626,20 @@ func (ous *organizationUnitService) IsOrganizationUnitExists(
 	}
 
 	return exists, nil
+}
+
+// IsOrganizationUnitHandleTaken reports whether the handle is in use under the parent, or at the root for nil.
+func (ous *organizationUnitService) IsOrganizationUnitHandleTaken(
+	ctx context.Context, handle string, parent *string,
+) (bool, *tidcommon.ServiceError) {
+	taken, err := ous.ouStore.CheckOrganizationUnitHandleConflict(ctx, handle, parent)
+	if err != nil {
+		log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService)).
+			Error(ctx, "Failed to check organization unit handle conflict", log.Error(err))
+		return false, &tidcommon.InternalServerError
+	}
+
+	return taken, nil
 }
 
 // GetSystemOUID returns the ID of the system organization unit that server.system_ou_id names: the one

@@ -743,6 +743,34 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 	}
 }
 
+func (suite *OrganizationUnitServiceTestSuite) TestOUService_IsOrganizationUnitHandleTaken() {
+	parent := "parent-id"
+	testCases := []struct {
+		name     string
+		storeErr error
+		taken    bool
+		wantErr  *tidcommon.ServiceError
+	}{
+		{name: "taken", taken: true},
+		{name: "free", taken: false},
+		{name: "store error", storeErr: errors.New("db down"), wantErr: &tidcommon.InternalServerError},
+	}
+
+	for _, tc := range testCases {
+		suite.Run(tc.name, func() {
+			store := newOrganizationUnitStoreInterfaceMock(suite.T())
+			store.On("CheckOrganizationUnitHandleConflict", mock.Anything, "acme", &parent).
+				Return(tc.taken, tc.storeErr).Once()
+			service := suite.newService(store, sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(suite.T()))
+
+			taken, err := service.IsOrganizationUnitHandleTaken(context.Background(), "acme", &parent)
+
+			suite.Equal(tc.taken, taken)
+			suite.Equal(tc.wantErr, err)
+		})
+	}
+}
+
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_IsOrganizationUnitExists() {
 	testCases := []struct {
 		name    string

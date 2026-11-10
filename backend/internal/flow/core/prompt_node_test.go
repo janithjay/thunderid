@@ -4000,3 +4000,66 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteForwardedInputsWithDefaults() {
 		})
 	}
 }
+
+func (s *PromptOnlyNodeTestSuite) TestExecute_ForwardedInputValuesReprompt() {
+	node := newPromptNode("prompt-1", map[string]interface{}{}, false, false)
+	promptNode := node.(*promptNode)
+	promptNode.SetPrompts([]common.Prompt{{
+		Inputs: []providers.Input{
+			{Ref: "i1", Identifier: "name", Type: providers.InputTypeText, Required: true},
+			{Ref: "i2", Identifier: "handle", Type: providers.InputTypeText},
+			{Ref: "i3", Identifier: "notes", Type: providers.InputTypeText},
+		},
+		Action: &common.Action{Ref: "submit", NextNode: "next"},
+	}})
+	ctx := &providers.NodeContext{
+		ExecutionID:   "flow-1",
+		CurrentAction: "submit",
+		UserInputs:    map[string]string{"name": "Acme", "handle": "", "notes": "kept"},
+		RuntimeData:   map[string]string{common.RuntimeKeyPresentedOptionalInputs: "handle notes"},
+		ForwardedData: map[string]interface{}{
+			common.ForwardedDataKeyInputValues: map[string]string{"name": "Acme", "handle": "acme"},
+			common.ForwardedDataKeyInputHints:  map[string]string{"handle": "generated"},
+		},
+	}
+
+	resp, err := node.Execute(ctx)
+
+	s.Nil(err)
+	s.Equal(common.NodeStatusIncomplete, resp.Status)
+	s.Equal(common.NodeResponseTypeView, resp.Type)
+	s.Nil(resp.Error)
+	s.Len(resp.Inputs, 2)
+	s.Equal("Acme", resp.Inputs[0].DefaultValue)
+	s.Empty(resp.Inputs[0].Hint)
+	s.Equal("acme", resp.Inputs[1].DefaultValue)
+	s.Equal("generated", resp.Inputs[1].Hint)
+	s.Len(resp.Actions, 1)
+	s.Empty(ctx.CurrentAction)
+	s.NotContains(ctx.UserInputs, "handle")
+	s.Equal("kept", ctx.UserInputs["notes"])
+}
+
+func (s *PromptOnlyNodeTestSuite) TestExecute_ForwardedInputValuesForOtherPromptAreIgnored() {
+	node := newPromptNode("prompt-1", map[string]interface{}{}, false, false)
+	promptNode := node.(*promptNode)
+	promptNode.SetPrompts([]common.Prompt{{
+		Inputs: []providers.Input{{Identifier: "name", Type: providers.InputTypeText, Required: true}},
+		Action: &common.Action{Ref: "submit", NextNode: "next"},
+	}})
+	ctx := &providers.NodeContext{
+		ExecutionID:   "flow-1",
+		CurrentAction: "submit",
+		UserInputs:    map[string]string{"name": "Acme"},
+		RuntimeData:   map[string]string{},
+		ForwardedData: map[string]interface{}{
+			common.ForwardedDataKeyInputValues: map[string]string{"handle": "acme"},
+		},
+	}
+
+	resp, err := node.Execute(ctx)
+
+	s.Nil(err)
+	s.Equal(common.NodeStatusComplete, resp.Status)
+	s.Equal("next", resp.NextNodeID)
+}

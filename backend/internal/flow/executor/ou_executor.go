@@ -13,6 +13,7 @@ import (
 
 	authnprovidermgr "github.com/thunder-id/thunderid/internal/authnprovider/manager"
 	"github.com/thunder-id/thunderid/internal/entitytype"
+	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/core"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	systemutils "github.com/thunder-id/thunderid/internal/system/utils"
@@ -20,6 +21,9 @@ import (
 
 const (
 	ouExecLoggerComponentName = "OUExecutor"
+
+	ouHandleGeneratedHint = "{{ t(signup:forms.organization.fields.handle.generated_hint) }}"
+	ouHandleSuggestedHint = "{{ t(signup:forms.organization.fields.handle.suggested_hint) }}"
 )
 
 // ouExecutor is responsible for creating organizational units (OUs) within the system.
@@ -138,13 +142,21 @@ func (o *ouExecutor) Execute(ctx *providers.NodeContext) (*providers.ExecutorRes
 			log.String("error", err.Error()))
 		return nil, err
 	}
-	createdOU, svcErr := o.ouService.CreateOrganizationUnit(ctx.Context, ouRequest)
-	if handleGenerated && svcErr != nil && svcErr.Code == providers.ErrorOrganizationUnitHandleConflict.Code {
-		if ouRequest.Handle, err = systemutils.AddRandomHandleSuffix(handle); err != nil {
-			return nil, err
+	if handleGenerated {
+		taken, svcErr := o.ouService.IsOrganizationUnitHandleTaken(ctx.Context, handle, ouRequest.Parent)
+		if svcErr != nil {
+			logger.Error(ctx.Context, "Failed to check the generated organization unit handle",
+				log.String("errorCode", svcErr.Code))
+			return nil, errors.New("failed to check organization unit handle")
 		}
-		createdOU, svcErr = o.ouService.CreateOrganizationUnit(ctx.Context, ouRequest)
+		if taken {
+			return o.suggestOUHandle(ctx, execResp, handle)
+		}
+		logger.Debug(ctx.Context, "Returning the generated organization unit handle for review")
+		o.returnOUHandleForReview(ctx, execResp, handle, ouHandleGeneratedHint)
+		return execResp, nil
 	}
+	createdOU, svcErr := o.ouService.CreateOrganizationUnit(ctx.Context, ouRequest)
 	if svcErr != nil {
 		if svcErr.Type == tidcommon.ClientErrorType {
 			execResp.Status = providers.ExecUserInputRequired
@@ -154,6 +166,9 @@ func (o *ouExecutor) Execute(ctx *providers.NodeContext) (*providers.ExecutorRes
 			case providers.ErrorOrganizationUnitNameConflict.Code:
 				execResp.Error = &ErrOUNameConflict
 			case providers.ErrorOrganizationUnitHandleConflict.Code:
+				if isOUHandleGenerationEnabled(ctx) && handle == systemutils.GenerateHandle(ouRequest.Name) {
+					return o.suggestOUHandle(ctx, execResp, handle)
+				}
 				execResp.Error = &ErrOUHandleConflict
 			default:
 				execResp.Error = tidcommon.CustomServiceError(ErrOUCreationFailed, tidcommon.I18nMessage{
@@ -217,6 +232,35 @@ func (o *ouExecutor) hasRequiredInputs(ctx *providers.NodeContext, execResp *pro
 func isOUHandleGenerationEnabled(ctx *providers.NodeContext) bool {
 	enabled, _ := ctx.NodeProperties[propertyKeyGenerateOUHandle].(bool)
 	return enabled
+}
+
+// suggestOUHandle returns a suffixed form of a taken handle to the prompt for review.
+func (o *ouExecutor) suggestOUHandle(
+	ctx *providers.NodeContext, execResp *providers.ExecutorResponse, handle string,
+) (*providers.ExecutorResponse, error) {
+	suggested, err := systemutils.AddRandomHandleSuffix(handle)
+	if err != nil {
+		return nil, err
+	}
+	o.returnOUHandleForReview(ctx, execResp, suggested, ouHandleSuggestedHint)
+	return execResp, nil
+}
+
+// returnOUHandleForReview returns the submitted OU details and the handle to the prompt, with a hint on the handle.
+func (o *ouExecutor) returnOUHandleForReview(
+	ctx *providers.NodeContext, execResp *providers.ExecutorResponse, handle, hint string,
+) {
+	execResp.Status = providers.ExecUserInputRequired
+	execResp.Inputs = o.GetRequiredInputs(ctx)
+	if execResp.ForwardedData == nil {
+		execResp.ForwardedData = make(map[string]interface{})
+	}
+	execResp.ForwardedData[common.ForwardedDataKeyInputValues] = map[string]string{
+		userInputOuName:   ctx.UserInputs[userInputOuName],
+		userInputOuHandle: handle,
+		userInputOuDesc:   ctx.UserInputs[userInputOuDesc],
+	}
+	execResp.ForwardedData[common.ForwardedDataKeyInputHints] = map[string]string{userInputOuHandle: hint}
 }
 
 // getOrganizationUnitRequest constructs an OrganizationUnitRequest from the NodeContext and the handle.

@@ -4614,7 +4614,7 @@ const translations = {
     'core.executions.ouExecutor.parentOuId.hint': 'Overrides the default OU for new OU creation.',
     'core.executions.ouExecutor.generateOuHandle.label': 'Generate handle from name',
     'core.executions.ouExecutor.generateOuHandle.hint':
-      'Create the OU handle from the OU name when the user does not enter one.',
+      'When the user leaves the OU handle empty, generate it from the OU name and show it in the form so the user can change it. The prompt must have an OU handle field.',
 
     // User Type Resolver executor
     'core.executions.userTypeResolver.description': 'Configure the user type resolver settings.',

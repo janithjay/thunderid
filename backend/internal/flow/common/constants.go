@@ -472,6 +472,12 @@ const (
 const (
 	// ForwardedDataKeyInputs is the key used to store input data in ForwardedData
 	ForwardedDataKeyInputs = "inputs"
+	// ForwardedDataKeyInputValues is the key of a map of input identifier to value. A prompt node that
+	// receives it asks for those inputs again and returns the values for the user to review.
+	ForwardedDataKeyInputValues = "inputValues"
+	// ForwardedDataKeyInputHints is the key of a map of input identifier to hint, shown with the inputs
+	// a prompt node returns for review.
+	ForwardedDataKeyInputHints = "inputHints"
 	// ForwardedDataKeyConsentPrompt is the key used to forward consent prompt data to the prompt node
 	ForwardedDataKeyConsentPrompt = "consent_prompt"
 	// ForwardedDataKeyActionType holds the action type selected by the user for the immediate next node

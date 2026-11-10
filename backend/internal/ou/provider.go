@@ -94,6 +94,13 @@ func (p *organizationUnitProvider) IsOrganizationUnitExists(
 	return p.ouService.IsOrganizationUnitExists(ctx, id)
 }
 
+// IsOrganizationUnitHandleTaken reports whether the handle is in use under the parent.
+func (p *organizationUnitProvider) IsOrganizationUnitHandleTaken(
+	ctx context.Context, handle string, parent *string,
+) (bool, *tidcommon.ServiceError) {
+	return p.ouService.IsOrganizationUnitHandleTaken(ctx, handle, parent)
+}
+
 // GetOrganizationUnitChildren returns a page of the organization unit's direct children.
 func (p *organizationUnitProvider) GetOrganizationUnitChildren(
 	ctx context.Context, id string, limit, offset int, f *tidcommon.FilterGroup,

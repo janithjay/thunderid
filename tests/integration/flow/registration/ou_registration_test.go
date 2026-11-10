@@ -751,36 +751,31 @@ func (ts *OURegistrationFlowTestSuite) TestBasicRegistrationFlowWithOUCreationDu
 
 func (ts *OURegistrationFlowTestSuite) TestRegistrationFlowWithGeneratedOUHandle() {
 	suffix := generateUniqueHandle("gen")
-	takenHandle := generateUniqueHandle("taken")
-	takenOUID, err := testutils.CreateOrganizationUnit(testutils.OrganizationUnit{
-		Handle: takenHandle,
-		Name:   "Existing OU " + takenHandle,
-		Parent: &ts.basicFlowTestOUID,
-	})
-	ts.Require().NoError(err)
-	ts.createdOUs = append(ts.createdOUs, takenOUID)
 
 	testCases := []struct {
-		name                string
-		ouName              string
-		ouHandle            string
-		expectedHandleRegex string
+		name           string
+		ouName         string
+		ouHandle       string
+		reviewedHandle string
+		expectedHandle string
 	}{
 		{
-			name:                "HandleGeneratedFromName",
-			ouName:              "Northstar Logistics " + suffix,
-			expectedHandleRegex: "^northstar-logistics-" + suffix + "$",
+			name:           "GeneratedHandleAccepted",
+			ouName:         "Northstar Logistics " + suffix,
+			reviewedHandle: "northstar-logistics-" + suffix,
+			expectedHandle: "northstar-logistics-" + suffix,
 		},
 		{
-			name:                "ProvidedHandleKept",
-			ouName:              "Provided Handle OU " + suffix,
-			ouHandle:            "provided-" + suffix,
-			expectedHandleRegex: "^provided-" + suffix + "$",
+			name:           "GeneratedHandleChanged",
+			ouName:         "Changed Handle OU " + suffix,
+			reviewedHandle: "changed-" + suffix,
+			expectedHandle: "changed-" + suffix,
 		},
 		{
-			name:                "RandomSuffixAddedWhenGeneratedHandleTaken",
-			ouName:              takenHandle,
-			expectedHandleRegex: "^" + takenHandle + "-[1-9][0-9]{2}$",
+			name:           "ProvidedHandleKept",
+			ouName:         "Provided Handle OU " + suffix,
+			ouHandle:       "provided-" + suffix,
+			expectedHandle: "provided-" + suffix,
 		},
 	}
 
@@ -801,6 +796,14 @@ func (ts *OURegistrationFlowTestSuite) TestRegistrationFlowWithGeneratedOUHandle
 
 			flowStep, err := common.InitiateRegistrationFlow(ts.genHandleAppID, false, inputs, "")
 			ts.Require().NoError(err)
+			if tc.reviewedHandle != "" {
+				ts.Require().Equal("INCOMPLETE", flowStep.FlowStatus)
+				ts.Require().Empty(flowStep.Assertion)
+
+				flowStep, err = common.CompleteFlow(flowStep.ExecutionID,
+					map[string]string{"ouHandle": tc.reviewedHandle}, "", flowStep.ChallengeToken)
+				ts.Require().NoError(err)
+			}
 			ts.Require().Equal("COMPLETE", flowStep.FlowStatus)
 
 			jwtClaims, err := testutils.DecodeJWT(flowStep.Assertion)
@@ -817,7 +820,7 @@ func (ts *OURegistrationFlowTestSuite) TestRegistrationFlowWithGeneratedOUHandle
 			ou, err := testutils.GetOrganizationUnit(jwtClaims.OUID)
 			ts.Require().NoError(err)
 			ts.Require().Equal(tc.ouName, ou.Name)
-			ts.Require().Regexp(tc.expectedHandleRegex, ou.Handle)
+			ts.Require().Equal(tc.expectedHandle, ou.Handle)
 		})
 	}
 }

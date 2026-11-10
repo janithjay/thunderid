@@ -4,7 +4,6 @@
 package executor
 
 import (
-	"regexp"
 	"testing"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -14,6 +13,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/tests/mocks/authnprovider/managermock"
 	"github.com/thunder-id/thunderid/tests/mocks/entitytypemock"
@@ -408,11 +408,6 @@ func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle() {
 			userInputs:     map[string]string{userInputOuName: "Northstar Logistics", userInputOuHandle: "  "},
 			expectedHandle: "northstar-logistics",
 		},
-		{
-			name:           "Handle provided",
-			userInputs:     map[string]string{userInputOuName: "Northstar Logistics", userInputOuHandle: "nsl"},
-			expectedHandle: "nsl",
-		},
 	}
 
 	for _, tc := range testCases {
@@ -427,21 +422,40 @@ func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle() {
 				NodeProperties: map[string]interface{}{propertyKeyGenerateOUHandle: true},
 			}
 
-			expectedRequest := providers.OrganizationUnitRequestWithID{
-				Name:   tc.userInputs[userInputOuName],
-				Handle: tc.expectedHandle,
-			}
-			suite.mockOUService.On("CreateOrganizationUnit", mock.Anything, expectedRequest).
-				Return(providers.OrganizationUnit{ID: testOUID, Handle: tc.expectedHandle}, nil)
+			suite.mockOUService.On("IsOrganizationUnitHandleTaken", mock.Anything, tc.expectedHandle, mock.Anything).
+				Return(false, nil).Once()
 
 			result, err := suite.executor.Execute(ctx)
 
 			suite.NoError(err)
-			suite.Equal(providers.ExecComplete, result.Status)
-			suite.Empty(result.Inputs)
-			suite.Equal(testOUID, result.RuntimeData[ouIDKey])
+			suite.Equal(providers.ExecUserInputRequired, result.Status)
+			suite.Equal(map[string]string{userInputOuHandle: ouHandleGeneratedHint},
+				result.ForwardedData[common.ForwardedDataKeyInputHints])
+			values, ok := result.ForwardedData[common.ForwardedDataKeyInputValues].(map[string]string)
+			suite.True(ok)
+			suite.Equal(tc.expectedHandle, values[userInputOuHandle])
+			suite.mockOUService.AssertNotCalled(suite.T(), "CreateOrganizationUnit", mock.Anything, mock.Anything)
 		})
 	}
+}
+
+func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_CreatesWithSubmittedHandle() {
+	ctx := &providers.NodeContext{
+		ExecutionID:    "flow-123",
+		FlowType:       providers.FlowTypeRegistration,
+		UserInputs:     map[string]string{userInputOuName: "Northstar Logistics", userInputOuHandle: "nsl"},
+		RuntimeData:    map[string]string{},
+		NodeProperties: map[string]interface{}{propertyKeyGenerateOUHandle: true},
+	}
+	suite.mockOUService.On("CreateOrganizationUnit", mock.Anything,
+		providers.OrganizationUnitRequestWithID{Name: "Northstar Logistics", Handle: "nsl"}).
+		Return(providers.OrganizationUnit{ID: testOUID, Handle: "nsl"}, nil).Once()
+
+	result, err := suite.executor.Execute(ctx)
+
+	suite.NoError(err)
+	suite.Equal(providers.ExecComplete, result.Status)
+	suite.Equal(testOUID, result.RuntimeData[ouIDKey])
 }
 
 func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_UserInputRequired() {
@@ -468,14 +482,6 @@ func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_UserInputRequired
 			userInputs:     map[string]string{userInputOuName: "株式会社 🚀"},
 			expectedInputs: []string{userInputOuName, userInputOuHandle},
 			expectedError:  &ErrOUHandleNotGenerated,
-		},
-		{
-			name:               "Generated and suffixed handles already exist",
-			userInputs:         map[string]string{userInputOuName: "Engineering"},
-			expectedInputs:     []string{userInputOuName, userInputOuHandle},
-			expectedError:      &ErrOUHandleConflict,
-			createOUError:      &providers.ErrorOrganizationUnitHandleConflict,
-			expectCreateCalled: true,
 		},
 	}
 
@@ -518,7 +524,79 @@ func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_UserInputRequired
 	}
 }
 
-func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_AddsSuffixWhenTaken() {
+func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_ReturnsHandleWithoutCreating() {
+	ctx := &providers.NodeContext{
+		ExecutionID: "flow-123",
+		FlowType:    providers.FlowTypeRegistration,
+		UserInputs: map[string]string{
+			userInputOuName: "Northstar Logistics", userInputOuHandle: "", userInputOuDesc: "Shipping",
+		},
+		RuntimeData:    map[string]string{},
+		NodeProperties: map[string]interface{}{propertyKeyGenerateOUHandle: true},
+	}
+	suite.mockOUService.On("IsOrganizationUnitHandleTaken", mock.Anything, "northstar-logistics", mock.Anything).
+		Return(false, nil).Once()
+
+	result, err := suite.executor.Execute(ctx)
+
+	suite.NoError(err)
+	suite.Equal(providers.ExecUserInputRequired, result.Status)
+	suite.Nil(result.Error)
+	suite.Equal(map[string]string{
+		userInputOuName: "Northstar Logistics", userInputOuHandle: "northstar-logistics", userInputOuDesc: "Shipping",
+	}, result.ForwardedData[common.ForwardedDataKeyInputValues])
+	suite.mockOUService.AssertNotCalled(suite.T(), "CreateOrganizationUnit", mock.Anything, mock.Anything)
+}
+
+func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_SuggestsHandleWhenShownHandleTaken() {
+	ctx := &providers.NodeContext{
+		ExecutionID:    "flow-123",
+		FlowType:       providers.FlowTypeRegistration,
+		UserInputs:     map[string]string{userInputOuName: "Engineering", userInputOuHandle: "engineering"},
+		RuntimeData:    map[string]string{},
+		NodeProperties: map[string]interface{}{propertyKeyGenerateOUHandle: true},
+	}
+	suite.mockOUService.On("CreateOrganizationUnit", mock.Anything, mock.Anything).
+		Return(providers.OrganizationUnit{}, &providers.ErrorOrganizationUnitHandleConflict).Once()
+
+	result, err := suite.executor.Execute(ctx)
+
+	suite.NoError(err)
+	suite.Equal(providers.ExecUserInputRequired, result.Status)
+	suite.Nil(result.Error)
+	suite.Equal(map[string]string{userInputOuHandle: ouHandleSuggestedHint},
+		result.ForwardedData[common.ForwardedDataKeyInputHints])
+	values, ok := result.ForwardedData[common.ForwardedDataKeyInputValues].(map[string]string)
+	suite.True(ok)
+	suite.Regexp(`^engineering-[1-9][0-9]{2}$`, values[userInputOuHandle])
+	suite.Equal("Engineering", values[userInputOuName])
+}
+
+func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_SuggestsHandleOnFirstSubmitWhenTaken() {
+	ctx := &providers.NodeContext{
+		ExecutionID:    "flow-123",
+		FlowType:       providers.FlowTypeRegistration,
+		UserInputs:     map[string]string{userInputOuName: "Engineering", userInputOuHandle: ""},
+		RuntimeData:    map[string]string{},
+		NodeProperties: map[string]interface{}{propertyKeyGenerateOUHandle: true},
+	}
+	suite.mockOUService.On("IsOrganizationUnitHandleTaken", mock.Anything, "engineering", mock.Anything).
+		Return(true, nil).Once()
+
+	result, err := suite.executor.Execute(ctx)
+
+	suite.NoError(err)
+	suite.Equal(providers.ExecUserInputRequired, result.Status)
+	suite.Nil(result.Error)
+	values, ok := result.ForwardedData[common.ForwardedDataKeyInputValues].(map[string]string)
+	suite.True(ok)
+	suite.Regexp(`^engineering-[1-9][0-9]{2}$`, values[userInputOuHandle])
+	suite.Equal(map[string]string{userInputOuHandle: ouHandleSuggestedHint},
+		result.ForwardedData[common.ForwardedDataKeyInputHints])
+	suite.mockOUService.AssertNotCalled(suite.T(), "CreateOrganizationUnit", mock.Anything, mock.Anything)
+}
+
+func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_FailsWhenHandleCheckFails() {
 	ctx := &providers.NodeContext{
 		ExecutionID:    "flow-123",
 		FlowType:       providers.FlowTypeRegistration,
@@ -526,21 +604,31 @@ func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_AddsSuffixWhenTak
 		RuntimeData:    map[string]string{},
 		NodeProperties: map[string]interface{}{propertyKeyGenerateOUHandle: true},
 	}
-	suite.mockOUService.On("CreateOrganizationUnit", mock.Anything,
-		providers.OrganizationUnitRequestWithID{Name: "Engineering", Handle: "engineering"}).
+	suite.mockOUService.On("IsOrganizationUnitHandleTaken", mock.Anything, "engineering", mock.Anything).
+		Return(false, &tidcommon.InternalServerError).Once()
+
+	result, err := suite.executor.Execute(ctx)
+
+	suite.Error(err)
+	suite.Nil(result)
+}
+
+func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_NoSuggestionForEnteredHandle() {
+	ctx := &providers.NodeContext{
+		ExecutionID:    "flow-123",
+		FlowType:       providers.FlowTypeRegistration,
+		UserInputs:     map[string]string{userInputOuName: "Engineering", userInputOuHandle: "my-team"},
+		RuntimeData:    map[string]string{},
+		NodeProperties: map[string]interface{}{propertyKeyGenerateOUHandle: true},
+	}
+	suite.mockOUService.On("CreateOrganizationUnit", mock.Anything, mock.Anything).
 		Return(providers.OrganizationUnit{}, &providers.ErrorOrganizationUnitHandleConflict).Once()
-	suite.mockOUService.On("CreateOrganizationUnit", mock.Anything,
-		mock.MatchedBy(func(request providers.OrganizationUnitRequestWithID) bool {
-			return regexp.MustCompile(`^engineering-[1-9][0-9]{2}$`).MatchString(request.Handle)
-		})).
-		Return(providers.OrganizationUnit{ID: testOUID}, nil).Once()
 
 	result, err := suite.executor.Execute(ctx)
 
 	suite.NoError(err)
-	suite.Equal(providers.ExecComplete, result.Status)
-	suite.Equal(testOUID, result.RuntimeData[ouIDKey])
-	suite.mockOUService.AssertNumberOfCalls(suite.T(), "CreateOrganizationUnit", 2)
+	suite.Equal(&ErrOUHandleConflict, result.Error)
+	suite.Empty(result.ForwardedData)
 }
 
 func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_ConflictNotRetried() {
@@ -552,7 +640,7 @@ func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_ConflictNotRetrie
 	}{
 		{
 			name:          "Name conflict is not retried",
-			userInputs:    map[string]string{userInputOuName: "Engineering"},
+			userInputs:    map[string]string{userInputOuName: "Engineering", userInputOuHandle: "eng"},
 			createOUError: &providers.ErrorOrganizationUnitNameConflict,
 			expectedError: &ErrOUNameConflict,
 		},
@@ -618,18 +706,17 @@ func (suite *OUExecutorTestSuite) TestExecute_GenerateOUHandle_OnlyHandleNodeInp
 		NodeInputs:     []providers.Input{{Identifier: userInputOuHandle, Type: "string", Required: true}},
 		NodeProperties: map[string]interface{}{propertyKeyGenerateOUHandle: true},
 	}
-	expectedRequest := providers.OrganizationUnitRequestWithID{
-		Name:   "Northstar Logistics",
-		Handle: "northstar-logistics",
-	}
-	suite.mockOUService.On("CreateOrganizationUnit", mock.Anything, expectedRequest).
-		Return(providers.OrganizationUnit{ID: testOUID, Handle: expectedRequest.Handle}, nil)
+	suite.mockOUService.On("IsOrganizationUnitHandleTaken", mock.Anything, "northstar-logistics", mock.Anything).
+		Return(false, nil).Once()
 
 	result, err := suite.executor.Execute(ctx)
 
 	suite.NoError(err)
-	suite.Equal(providers.ExecComplete, result.Status)
-	suite.Empty(result.Inputs)
+	suite.Equal(providers.ExecUserInputRequired, result.Status)
+	values, ok := result.ForwardedData[common.ForwardedDataKeyInputValues].(map[string]string)
+	suite.True(ok)
+	suite.Equal("northstar-logistics", values[userInputOuHandle])
+	suite.mockOUService.AssertNotCalled(suite.T(), "CreateOrganizationUnit", mock.Anything, mock.Anything)
 }
 
 func (suite *OUExecutorTestSuite) TestExecute_ErrorScenarios() {
