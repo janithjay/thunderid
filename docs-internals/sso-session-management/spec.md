@@ -38,8 +38,8 @@ Out of scope:
 | Session service | Writes the client metadata, lists live sessions with their participants, and revokes sessions through the termination path that sign-out uses |
 | Session store | Persists the metadata in `SESSION.PROPERTIES`, and pages and counts live sessions by subject or by application |
 | `sessionmgt` package | The session management API under `backend/internal/flow/session/mgt`: routes, request validation, current session marking, and name resolution |
-| Security middleware | Requires the `system` permission on the administrator routes, and only a signed-in user on the `/users/me/sessions` routes |
-| `configure-sessions` package | The Sessions panel the Console shows on the user and application edit pages |
+| Security middleware | Requires `system:session:view` or `system:session:delete` on the administrator routes, and only a signed-in user on the `/users/me/sessions` routes |
+| `configure-sessions` package | The Sessions panel the Console and the Admin Console show on the user and application edit pages |
 | Access log | Adds the resolved client IP as the last field of each line |
 
 Ownership boundary: the session area owns sessions, their metadata, and termination. The `sessionmgt` package owns only the HTTP surface, and reaches sessions only through the session service. Token revocation and back-channel logout are reached through seams the session service already has, so the management API depends on the OAuth layer only for the name of the `tfid` claim it reads from the access token.
@@ -94,7 +94,7 @@ The session step builds a `ClientInfo` from the request metadata, so every path 
 | `creationIp` | Once, when the session is created |
 | `lastActiveIp` | When the session is created, and again when a login flow reuses the session and refreshes `LAST_ACTIVE_AT`, or the subject authenticates again inside it |
 
-When a refresh carries no IP, the stored `lastActiveIp` is kept, so a refresh never erases a known address. A `refresh_token` grant also slides `LAST_ACTIVE_AT`, but leaves `PROPERTIES` as it is: that request reaches the token endpoint from the application, usually its backend, so its IP is not the user's.
+When a login flow reuses the session with no client IP, the stored `lastActiveIp` is kept, so a refresh never erases a known address. A `refresh_token` grant also slides `LAST_ACTIVE_AT`, but leaves `PROPERTIES` as it is: that request reaches the token endpoint from the application, usually its backend, so its IP is not the user's.
 
 The properties are display metadata. A `PROPERTIES` value that cannot be decoded loads as empty properties, so SSO reuse and sign-out keep working.
 
@@ -103,7 +103,7 @@ The properties are display metadata. A `PROPERTIES` value that cannot be decoded
 A session is live when its state is `ACTIVE` and neither its idle nor its absolute deadline has passed. Only live sessions are listed, so an expired row that has not been cleaned up never appears.
 
 - Sessions are ordered by `LAST_ACTIVE_AT` descending, then `SESSION_ID`, so the most recent session comes first and the order is the same on every request. Each page is read fresh, so a session that expires or becomes active between two requests can shift later pages by one.
-- Paging uses `offset` and `limit`. `limit` is 1 to 100 and defaults to 30. The response carries `totalResults` and `first`, `prev`, `next` and `last` links.
+- Paging uses `offset` and `limit`. `limit` is 1 to 100 and defaults to 30. The response carries `totalResults`, `startIndex` (the 1-based position of the first session on the page), `count`, and `first`, `prev`, `next` and `last` links.
 - The participants of a page are read in one query for the whole page.
 - An administrator listing resolves each user's display name and each application's name, once per page. A name that can't be resolved is left out rather than failing the listing.
 - A session in the response never carries its handle, its checkpoint contexts, or its token family ids.
@@ -167,14 +167,14 @@ ALTER TABLE "SESSION" ADD COLUMN PROPERTIES TEXT;
 
 | Method and path | Caller | Behavior |
 |---|---|---|
-| `GET /sessions?userId=` or `?appId=` | Administrator, `system` permission | One page of the user's live sessions, or of the live sessions the application has joined. Exactly one filter is required |
-| `DELETE /sessions?userId=` | Administrator, `system` permission | Revokes every session of the user. `204`, also when there were none |
-| `DELETE /sessions/{sessionId}` | Administrator, `system` permission | Revokes the session. `204`, also when it was already gone |
+| `GET /sessions?userId=` or `?appId=` | Administrator, `system:session:view` | One page of the user's live sessions, or of the live sessions the application has joined. Exactly one filter is required |
+| `DELETE /sessions?userId=` | Administrator, `system:session:delete` | Revokes every session of the user. `204`, also when there were none |
+| `DELETE /sessions/{sessionId}` | Administrator, `system:session:delete` | Revokes the session. `204`, also when it was already gone |
 | `GET /users/me/sessions` | Any signed-in user | One page of the caller's live sessions, each with `isCurrent`. User names are not resolved |
 | `DELETE /users/me/sessions` | Any signed-in user | Revokes the caller's sessions. `exceptCurrent=true` keeps the current one |
 | `DELETE /users/me/sessions/{sessionId}` | Any signed-in user | Revokes one of the caller's sessions. `404` when the caller has no such session |
 
-No new permission is added. Like `/applications` and `/roles`, the administrator routes have no entry of their own and fall back to `system`, which the Administrator role already has. The self-service routes take the user from the access token and accept no user id. The permission table maps `GET /users/me/**` and the two `DELETE /users/me/sessions` routes to no permission, and the `DELETE` entries are narrow so they don't open `DELETE /users/me`.
+The administrator routes have their own permissions, as `/applications` and `/roles` do. A `session` resource with the actions `view` and `delete` is added under `system` on the System resource server, giving `system:session:view` for listing and `system:session:delete` for revoking. A role that holds `system`, such as the Administrator role, holds both. Only the Data Plane serves sessions, so the Control Plane declares no session permission and leaves the routes out. The self-service routes take the user from the access token and accept no user id. The permission table maps `GET /users/me/**` and the two `DELETE /users/me/sessions` routes to no permission, and the `DELETE` entries are narrow so they don't open `DELETE /users/me`.
 
 Each session in a response carries `id`, `userId`, `userName` (administrator listing only), `userAgent`, `creationIp`, `lastActiveIp`, `authenticatedAt`, `createdAt`, `lastActiveAt`, `idleExpiresAt`, `absoluteExpiresAt`, `isCurrent` (self-service listing only), and `participants`, each with `appId`, `appName`, `firstJoinedAt` and `lastActiveAt`. A value that wasn't recorded or can't be resolved is left out.
 
@@ -192,16 +192,21 @@ Error codes, in the standard error envelope:
 
 ### UI
 
-The `configure-sessions` package provides a Sessions panel, shown as a tab on two Console pages. Screenshots are in [#6159](https://github.com/thunder-id/thunderid/pull/6159).
+The `configure-sessions` package provides a Sessions panel, shown as a tab on the user and application edit pages.
 
 | Page | Shows | Actions |
 |---|---|---|
-| User edit page | The user's live sessions | Revoke a session, Revoke All |
+| User edit page | The user's live sessions | Revoke a session, Revoke all |
 | Application edit page | The live sessions the application has joined, each naming its user | Revoke a session |
 
+![Sessions tab on the user edit page in the Admin Console](assets/sessions-user-tab.png)
+
+- The edit pages show the tab only when the host app passes the panel, so it appears only where sessions exist. The Console of a standalone server shows it on both pages, and the Admin Console on the user page, since it has no application pages. The Control Plane console shows no Sessions tab.
 - The tab is hidden on an application with no grant type that lets users sign in.
 - Each session shows the browser, operating system and device described from its User-Agent, its last-active IP, when it was last active, and its applications. The User-Agent the mobile SDKs send is recognized as a native app.
+- The creation IP is shown as well when it differs from the last-active IP. On an application's panel, a user whose name can't be resolved is shown by their user id.
 - A revocation asks for confirmation first, and the list refreshes after it.
+- An administrator without `system:session:view` sees a message that they don't have permission to view the sessions, with no retry. A revocation refused for want of `system:session:delete` shows the same kind of message in the confirmation dialog.
 
 ### Configuration
 
@@ -217,7 +222,7 @@ Validation runs at startup, and an invalid entry stops the server:
 - `header`, when set, must be a valid header field name.
 - `header: forwarded` (RFC 7239) is rejected. Its value is not a plain IP, so reading it would fall back on every request.
 
-The key is also exposed through the Helm chart as `server.trustedProxies`. The session timeouts that decide whether a session is live are unchanged.
+The key is also exposed through the Helm chart as `configuration.server.trustedProxies`. The session timeouts that decide whether a session is live are unchanged.
 
 ## Requirements
 
@@ -239,9 +244,9 @@ The key is also exposed through the Helm chart as `server.trustedProxies`. The s
 
 - **AC2.1:** Given an existing session, when a login flow reuses it from a new IP and `LAST_ACTIVE_AT` is refreshed, then `lastActiveIp` is the new IP and `userAgent` and `creationIp` are unchanged.
 - **AC2.2:** Given an existing session, when the subject authenticates again inside it, then `lastActiveIp` is the IP of that request.
-- **AC2.3:** Given a refresh whose request carries no IP, when it runs, then the stored `lastActiveIp` is kept.
+- **AC2.3:** Given an existing session, when a login flow reuses it with no client IP, then the stored `lastActiveIp` is kept.
 - **AC2.4:** Given an existing session, when a `refresh_token` grant slides its idle deadline, then `PROPERTIES` is unchanged.
-- **AC2.5:** Given an existing session, when a `prompt=none` authorization request reuses it from a new IP, then `lastActiveIp` is the new IP.
+- **AC2.5:** Given an existing session, when a `prompt=none` authorization request reuses it from a new IP and `LAST_ACTIVE_AT` is refreshed, then `lastActiveIp` is the new IP.
 
 ### R3. Record the user's IP behind a reverse proxy
 
@@ -277,11 +282,11 @@ The key is also exposed through the Helm chart as `server.trustedProxies`. The s
 
 **Acceptance criteria:**
 
-- **AC6.1:** Given a caller with the `system` permission, when they call `GET /sessions?userId=<id>`, then the response holds that user's live sessions, most recently active first, each with its participants and the resolved user and application names.
+- **AC6.1:** Given a caller with the `system:session:view` permission, when they call `GET /sessions?userId=<id>`, then the response holds that user's live sessions, most recently active first, each with its participants and the resolved user and application names.
 - **AC6.2:** Given an application that has joined sessions, when an administrator calls `GET /sessions?appId=<id>`, then the response holds only the live sessions that application has joined.
 - **AC6.3:** Given a session past its idle or absolute deadline, when sessions are listed, then it is not in the response.
 - **AC6.4:** Given neither or both of `userId` and `appId`, when `GET /sessions` is called, then it returns `400` with `SSM-1001`.
-- **AC6.5:** Given a caller without the `system` permission, when they call any `/sessions` route, then it returns `403`.
+- **AC6.5:** Given a caller without `system:session:view`, when they call `GET /sessions`, then it returns `403`.
 
 ### R7. See my own sessions
 
@@ -301,6 +306,7 @@ The key is also exposed through the Helm chart as `server.trustedProxies`. The s
 - **AC8.1:** Given a live session, when an administrator calls `DELETE /sessions/{id}`, then it returns `204`, the session no longer appears in a listing, and the next sign-in to its applications asks for credentials.
 - **AC8.2:** Given a user with several sessions, when an administrator calls `DELETE /sessions?userId=<id>`, then every session of the user is revoked.
 - **AC8.3:** Given a session that is already gone, when an administrator revokes it, then it returns `204`.
+- **AC8.4:** Given a caller with `system:session:view` but without `system:session:delete`, when they call `DELETE /sessions/{id}` or `DELETE /sessions?userId=<id>`, then it returns `403` and nothing is revoked.
 
 ### R9. End my own sessions
 
@@ -315,11 +321,11 @@ The key is also exposed through the Helm chart as `server.trustedProxies`. The s
 
 ### R10. A revoked session is over everywhere
 
-**Requirement:** As a user or an administrator, I want a revoked session to stop backing SSO and stop keeping its tokens alive, and its applications to be told, so that revoking means signed out.
+**Requirement:** As a user or an administrator, I want a revoked session to stop backing SSO, stop keeping the tokens of each application's latest grant in it alive, and its applications to be told, so that revoking means signed out.
 
 **Acceptance criteria:**
 
-- **AC10.1:** Given a revoked session, when one of its applications refreshes a token from its latest grant in that session, then the refresh fails. Earlier grants are covered in Known limitations.
+- **AC10.1:** Given a revoked session, when one of its applications refreshes a token from its latest grant in that session, then the refresh fails.
 - **AC10.2:** Given a participating application that registered a back-channel logout endpoint, when the session is revoked, then the application receives a logout token for that session.
 
 ### R11. Manage sessions from the Console
@@ -329,6 +335,7 @@ The key is also exposed through the Helm chart as `server.trustedProxies`. The s
 **Acceptance criteria:**
 
 - **AC11.1:** Given a user with live sessions, when an administrator opens the user's Sessions tab, then each session shows its device, last-active IP, last-active time and applications, with actions to revoke it and to revoke all.
+- **AC11.4:** Given the Control Plane console, when an administrator opens a user or an application, then there is no Sessions tab.
 - **AC11.2:** Given an application users sign in to, when an administrator opens its Sessions tab, then each session names its user and can be revoked.
 - **AC11.3:** Given an application with no grant type that lets users sign in, when an administrator opens it, then there is no Sessions tab.
 
