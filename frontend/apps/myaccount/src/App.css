@@ -227,14 +227,6 @@
   max-width: 880px;
 }
 
-/* UserProfile's `min-width: 600px` (a floor meant to keep the field grid from getting
-   cramped in other contexts) fights this page's own responsive layout, refusing to shrink
-   below 600px even when the viewport is narrower. The Security/Home boxes have no such floor
-   and already shrink fluidly with their container, so match that here. */
-.account-content .thunderid-user-profile {
-  min-width: 0;
-}
-
 .account-content-heading {
   display: flex;
   flex-direction: column;
@@ -613,10 +605,34 @@
   }
 }
 
-.account-security-list {
+.account-section-list {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* A configured link to an external page, in a tab or among the Home cards. */
+.link-card {
+  gap: 8px;
+}
+.link-card .link-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin-top: 4px;
+  color: var(--color-primary);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+.link-card .link-card-action:hover {
+  text-decoration: underline;
+}
+.link-card .link-card-action:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 @media (max-width: 760px) {

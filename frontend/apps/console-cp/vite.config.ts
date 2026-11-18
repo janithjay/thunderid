@@ -70,6 +70,12 @@ export default defineConfig(({command}) => ({
   publicDir: PUBLIC_DIR,
   build: {
     rollupOptions: {
+      // The Console, and My Account's preview, which the My Account editor loads into a frame of the
+      // Console's page so it runs in a window of its own.
+      input: {
+        main: resolve(currentDir, 'index.html'),
+        myAccountPreview: resolve(currentDir, 'myaccount-preview.html'),
+      },
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/@mui/x-data-grid') || id.includes('node_modules/@mui/x-virtualizer')) {

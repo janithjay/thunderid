@@ -1,0 +1,43 @@
+/* Copyright 2026 The ThunderID Authors */
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* The marks the Console's preview adds. A region takes no part in the layout, so the page is laid out
+   exactly as My Account lays it out. */
+.preview-region {
+  display: contents;
+}
+
+.preview-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483647;
+}
+
+.preview-outline {
+  position: fixed;
+  border: 2px dashed;
+  border-radius: 8px;
+}
+
+.preview-outline--selected {
+  border-style: solid;
+}
+
+.preview-outline-label {
+  position: absolute;
+  top: -11px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #ffffff;
+  font:
+    600 11px/16px system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+
+/* Every tab and component selects on click, so it points like a link. */
+.preview-region * {
+  cursor: pointer;
+}
