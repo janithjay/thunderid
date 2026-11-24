@@ -680,10 +680,10 @@ func (s *StoreTestSuite) TestListLive_UnderAnOU() {
 	now := time.Date(2026, 6, 16, 10, 0, 0, 0, time.UTC)
 	s.mockDBProvider.On("GetRuntimePersistentDBClient").Return(s.mockDBClient, nil)
 	s.mockDBClient.On("QueryContext", context.Background(), queryListLiveSessionsBySubjectInOU,
-		"user-1", now, 30, 0, testDeploymentID, "ou-1").
+		"user-1", "ou-1", now, 30, 0, testDeploymentID).
 		Return([]map[string]interface{}{liveSessionRow("sess-1", now)}, nil)
 	s.mockDBClient.On("QueryContext", context.Background(), queryListLiveSessionsByAppInOU,
-		"app-1", now, 30, 0, testDeploymentID, "ou-1").Return([]map[string]interface{}{}, nil)
+		"app-1", "ou-1", now, 30, 0, testDeploymentID).Return([]map[string]interface{}{}, nil)
 
 	bySubject, err := s.store.ListLiveBySubject(context.Background(), "user-1", new("ou-1"), now, 30, 0)
 	s.NoError(err)
@@ -698,9 +698,9 @@ func (s *StoreTestSuite) TestCountLive_UnderAnOU() {
 	now := time.Date(2026, 6, 16, 10, 0, 0, 0, time.UTC)
 	s.mockDBProvider.On("GetRuntimePersistentDBClient").Return(s.mockDBClient, nil)
 	s.mockDBClient.On("QueryContext", context.Background(), queryCountLiveSessionsBySubjectInOU,
-		"user-1", now, testDeploymentID, "ou-1").Return([]map[string]interface{}{{"total": int64(2)}}, nil)
+		"user-1", "ou-1", now, testDeploymentID).Return([]map[string]interface{}{{"total": int64(2)}}, nil)
 	s.mockDBClient.On("QueryContext", context.Background(), queryCountLiveSessionsByAppInOU,
-		"app-1", now, testDeploymentID, "ou-1").Return([]map[string]interface{}{{"total": int64(1)}}, nil)
+		"app-1", "ou-1", now, testDeploymentID).Return([]map[string]interface{}{{"total": int64(1)}}, nil)
 
 	bySubject, err := s.store.CountLiveBySubject(context.Background(), "user-1", new("ou-1"), now)
 	s.NoError(err)

@@ -400,18 +400,18 @@ func (st *store) DeleteParticipant(ctx context.Context, sessionID, appID, ouID s
 func (st *store) ListLiveBySubject(ctx context.Context, subjectID string, ouID *string, now time.Time,
 	limit, offset int) ([]Session, error) {
 	if ouID != nil {
-		return st.listLive(ctx, queryListLiveSessionsBySubjectInOU, subjectID, now, limit, offset, *ouID)
+		return st.listLive(ctx, queryListLiveSessionsBySubjectInOU, now, limit, offset, subjectID, *ouID)
 	}
-	return st.listLive(ctx, queryListLiveSessionsBySubject, subjectID, now, limit, offset)
+	return st.listLive(ctx, queryListLiveSessionsBySubject, now, limit, offset, subjectID)
 }
 
 // CountLiveBySubject counts the subject's live sessions.
 func (st *store) CountLiveBySubject(ctx context.Context, subjectID string, ouID *string,
 	now time.Time) (int, error) {
 	if ouID != nil {
-		return st.countLive(ctx, queryCountLiveSessionsBySubjectInOU, subjectID, now, *ouID)
+		return st.countLive(ctx, queryCountLiveSessionsBySubjectInOU, now, subjectID, *ouID)
 	}
-	return st.countLive(ctx, queryCountLiveSessionsBySubject, subjectID, now)
+	return st.countLive(ctx, queryCountLiveSessionsBySubject, now, subjectID)
 }
 
 // ListLiveByApp returns one page of the live sessions the application has joined, most recently
@@ -419,17 +419,17 @@ func (st *store) CountLiveBySubject(ctx context.Context, subjectID string, ouID 
 func (st *store) ListLiveByApp(ctx context.Context, appID string, ouID *string, now time.Time,
 	limit, offset int) ([]Session, error) {
 	if ouID != nil {
-		return st.listLive(ctx, queryListLiveSessionsByAppInOU, appID, now, limit, offset, *ouID)
+		return st.listLive(ctx, queryListLiveSessionsByAppInOU, now, limit, offset, appID, *ouID)
 	}
-	return st.listLive(ctx, queryListLiveSessionsByApp, appID, now, limit, offset)
+	return st.listLive(ctx, queryListLiveSessionsByApp, now, limit, offset, appID)
 }
 
 // CountLiveByApp counts the live sessions the application has joined.
 func (st *store) CountLiveByApp(ctx context.Context, appID string, ouID *string, now time.Time) (int, error) {
 	if ouID != nil {
-		return st.countLive(ctx, queryCountLiveSessionsByAppInOU, appID, now, *ouID)
+		return st.countLive(ctx, queryCountLiveSessionsByAppInOU, now, appID, *ouID)
 	}
-	return st.countLive(ctx, queryCountLiveSessionsByApp, appID, now)
+	return st.countLive(ctx, queryCountLiveSessionsByApp, now, appID)
 }
 
 // GetSubjectParticipantByTokenFamily returns the participant of one of the subject's SSO sessions that holds
@@ -459,13 +459,17 @@ func (st *store) GetSubjectParticipantByTokenFamily(ctx context.Context, subject
 	return participant, nil
 }
 
-// listLive runs a paginated live-session query keyed by a subject or application id. extra holds the
-// arguments that follow the deployment id.
-func (st *store) listLive(ctx context.Context, query model.DBQuery, key string, now time.Time,
-	limit, offset int, extra ...interface{}) ([]Session, error) {
+// listLive runs a paginated live-session query. keys are its leading arguments: the subject or application
+// id, then the organization unit id for a query confined to one.
+func (st *store) listLive(ctx context.Context, query model.DBQuery, now time.Time, limit, offset int,
+	keys ...string) ([]Session, error) {
 	result := make([]Session, 0)
 	err := withRuntimePersistentDBClient(st.dbProvider, func(dbClient provider.DBClientInterface) error {
-		args := append([]interface{}{key, now, limit, offset, st.deploymentID}, extra...)
+		args := make([]any, 0, len(keys)+4)
+		for _, key := range keys {
+			args = append(args, key)
+		}
+		args = append(args, now, limit, offset, st.deploymentID)
 		rows, err := dbClient.QueryContext(ctx, query, args...)
 		if err != nil {
 			return fmt.Errorf("failed to list live sessions: %w", err)
@@ -485,13 +489,15 @@ func (st *store) listLive(ctx context.Context, query model.DBQuery, key string, 
 	return result, nil
 }
 
-// countLive runs a live-session count query keyed by a subject or application id. extra holds the
-// arguments that follow the deployment id.
-func (st *store) countLive(ctx context.Context, query model.DBQuery, key string, now time.Time,
-	extra ...interface{}) (int, error) {
+// countLive runs a live-session count query. keys are its leading arguments, as in listLive.
+func (st *store) countLive(ctx context.Context, query model.DBQuery, now time.Time, keys ...string) (int, error) {
 	total := 0
 	err := withRuntimePersistentDBClient(st.dbProvider, func(dbClient provider.DBClientInterface) error {
-		args := append([]interface{}{key, now, st.deploymentID}, extra...)
+		args := make([]any, 0, len(keys)+2)
+		for _, key := range keys {
+			args = append(args, key)
+		}
+		args = append(args, now, st.deploymentID)
 		rows, err := dbClient.QueryContext(ctx, query, args...)
 		if err != nil {
 			return fmt.Errorf("failed to count live sessions: %w", err)

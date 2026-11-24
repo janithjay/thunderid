@@ -16,6 +16,7 @@ const (
 	resourceSecret          security.ResourceType = "secret"
 	resourceGatewayVariable security.ResourceType = "gatewayvariable"
 	resourceGatewaySecret   security.ResourceType = "gatewaysecret"
+	resourceSession                               = security.ResourceTypeSession
 )
 
 // requiredActions maps each catalog resource and action to the system actions a caller needs, all of
@@ -183,7 +184,7 @@ var requiredRoutes = map[security.ResourceType]map[string][]string{
 		"update": {"PUT /gateways/*/secrets/**"},
 		"delete": {"DELETE /gateways/*/secrets/**"},
 	},
-	security.ResourceTypeSession: {
+	resourceSession: {
 		"view": {"GET /sessions"},
 	},
 }

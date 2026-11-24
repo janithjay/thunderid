@@ -4,32 +4,49 @@
 package session
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+
+	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
+	"github.com/thunder-id/thunderid/tests/mocks/transactionmock"
 )
 
-func TestRegisterManagementRoutes(t *testing.T) {
+type InitTestSuite struct {
+	suite.Suite
+}
+
+func TestInitTestSuite(t *testing.T) {
+	suite.Run(t, new(InitTestSuite))
+}
+
+// Initialize builds the service with the default timeouts filled in and registers the management routes.
+func (s *InitTestSuite) TestInitializeRegistersTheManagementRoutes() {
+	dbProvider := providermock.NewDBProviderInterfaceMock(s.T())
+	dbProvider.EXPECT().GetRuntimePersistentDBTransactioner().
+		Return(transactionmock.NewTransactionerMock(s.T()), nil)
 	mux := http.NewServeMux()
 
-	err := RegisterManagementRoutes(mux, &service{}, nil, nil, newApplicationProviderMock(t))
+	svc, hook, err := Initialize(mux, dbProvider, testDeploymentID, Timeouts{}, nil, nil, nil, nil)
 
-	require.NoError(t, err)
+	s.Require().NoError(err)
+	s.NotNil(hook)
+	s.Equal(DefaultTimeouts().Absolute, svc.AbsoluteTimeout())
 	for _, path := range []string{"/sessions", "/users/me/sessions"} {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, httptest.NewRequest(http.MethodOptions, path, nil))
-		assert.Equal(t, http.StatusNoContent, w.Code, path)
+		s.Equal(http.StatusNoContent, w.Code, path)
 	}
 }
 
-// A Service that can't list sessions, such as a mock of the interface, is refused rather than registered.
-func TestRegisterManagementRoutes_ServiceWithoutListing(t *testing.T) {
-	mux := http.NewServeMux()
+func (s *InitTestSuite) TestInitializeTransactionerError() {
+	dbProvider := providermock.NewDBProviderInterfaceMock(s.T())
+	dbProvider.EXPECT().GetRuntimePersistentDBTransactioner().Return(nil, errors.New("db down"))
 
-	err := RegisterManagementRoutes(mux, NewServiceMock(t), nil, nil, newApplicationProviderMock(t))
+	_, _, err := Initialize(http.NewServeMux(), dbProvider, testDeploymentID, Timeouts{}, nil, nil, nil, nil)
 
-	assert.ErrorContains(t, err, "does not support listing sessions")
+	s.ErrorContains(err, "failed to get runtime persistent DB transactioner")
 }

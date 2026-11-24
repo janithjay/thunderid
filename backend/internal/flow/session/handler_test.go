@@ -19,7 +19,7 @@ import (
 
 type HandlerTestSuite struct {
 	suite.Suite
-	svc *sessionMgtServiceInterfaceMock
+	svc *managementServiceMock
 	mux *http.ServeMux
 }
 
@@ -28,7 +28,7 @@ func TestHandlerTestSuite(t *testing.T) {
 }
 
 func (s *HandlerTestSuite) SetupTest() {
-	s.svc = newSessionMgtServiceInterfaceMock(s.T())
+	s.svc = newManagementServiceMock(s.T())
 	s.mux = http.NewServeMux()
 	registerRoutes(s.mux, newSessionMgtHandler(s.svc))
 }

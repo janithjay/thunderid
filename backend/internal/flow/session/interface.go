@@ -82,18 +82,20 @@ type sessionStore interface {
 	DeleteParticipant(ctx context.Context, sessionID, appID, ouID string) error
 }
 
-// sessionLister is the part of the session service that the session management API lists sessions through.
-// The service satisfies it.
-type sessionLister interface {
-	listLiveBySubject(ctx context.Context, subjectID string, ouID *string, now time.Time, limit, offset int) (
-		*sessionPage, error)
-	listLiveByApp(ctx context.Context, appID string, ouID *string, now time.Time, limit, offset int) (
-		*sessionPage, error)
-	getSubjectParticipantByTokenFamily(ctx context.Context, subjectID, tokenFamilyID string) (*Participant, error)
+// managementService is the part of the session service that the session management API calls. The service
+// satisfies it.
+type managementService interface {
+	// ListSessions returns one page of the live sessions of a user (userID) or of an application (appID).
+	// Exactly one of them must be given.
+	ListSessions(ctx context.Context, userID, appID string, limit, offset int) (
+		*sessionListResponse, *tidcommon.ServiceError)
+	// ListOwnSessions returns one page of the authenticated caller's own live sessions, with the one behind
+	// the caller's access token marked as current.
+	ListOwnSessions(ctx context.Context, limit, offset int) (*sessionListResponse, *tidcommon.ServiceError)
 }
 
-// applicationProvider reads the applications shown with each session. The application service satisfies it.
+// ApplicationReader reads the applications shown with each session. The application service satisfies it.
 // It is declared here because the application package depends on this one, so this package can't import it.
-type applicationProvider interface {
+type ApplicationReader interface {
 	GetApplication(ctx context.Context, appID string) (*providers.Application, *tidcommon.ServiceError)
 }

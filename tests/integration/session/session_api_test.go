@@ -1,15 +1,243 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
+// Package session holds integration tests for the session management API: listing the live SSO sessions of a
+// user or an application as an administrator, and listing your own.
 package session
 
 import (
 	"net/http"
 	"net/url"
 	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/tests/integration/testutils"
 )
+
+const (
+	clientID     = "session_api_test_client"
+	clientSecret = "session_api_test_secret" //nolint:gosec // test credential
+	appName      = "SessionAPITestApp"
+	redirectURI  = "https://localhost:3000"
+	// postLogoutRedirectURI must be registered on the client for the RP-initiated logout redirect to be honoured.
+	postLogoutRedirectURI = "https://localhost:3000/logged-out"
+	testPassword          = "testpass123"
+
+	// joinClientID is a further application on the suite's flow, which joins a session over SSO.
+	joinClientID     = "session_api_join_client"
+	joinClientSecret = "session_api_join_secret" //nolint:gosec // test credential
+
+	// ouClientID is an application shared into child organization units, which joins a session under one of
+	// them by exchanging a device secret.
+	ouClientID = "session_api_ou_client"
+
+	// directClientID is an application on a flow without a session step.
+	directClientID = "session_api_direct_client"
+
+	deviceSSOScope     = "openid device_sso"
+	tokenExchangeGrant = "urn:ietf:params:oauth:grant-type:token-exchange"
+	jwtTokenType       = "urn:ietf:params:oauth:token-type:jwt"
+)
+
+var (
+	testOUID string
+
+	testUserType = testutils.UserType{
+		Handle:           "session-api-person",
+		DisplayName:      "Session API Person",
+		SystemAttributes: &testutils.UserTypeSystemAttributes{Display: "username"},
+		Schema: map[string]interface{}{
+			"username": map[string]interface{}{"type": "string"},
+			"password": map[string]interface{}{"type": "string", "credential": true},
+			"email":    map[string]interface{}{"type": "string"},
+		},
+	}
+
+	testOU = testutils.OrganizationUnit{
+		Handle:      "session-api-test-ou",
+		Name:        "Session API Test OU",
+		Description: "Organization unit for session management API integration testing",
+	}
+
+	// credentialInputs are the inputs of the credential prompt and of the executor that checks them.
+	credentialInputs = []map[string]interface{}{
+		{"ref": "input_001", "identifier": "username", "type": "TEXT_INPUT", "required": true},
+		{"ref": "input_002", "identifier": "password", "type": "PASSWORD_INPUT", "required": true},
+	}
+
+	// ssoAuthFlow signs in with credentials and records an SSO session, which a later sign-in in the same
+	// browser reuses without a prompt.
+	ssoAuthFlow = testutils.Flow{
+		Name:     "Session API Test Auth Flow",
+		FlowType: "AUTHENTICATION",
+		Handle:   "auth_flow_session_api_test",
+		Nodes: []map[string]interface{}{
+			{"id": "start", "type": "START", "onSuccess": "sso_check"},
+			{
+				"id":         "sso_check",
+				"type":       "TASK_EXECUTION",
+				"executor":   map[string]interface{}{"name": "SSOCheckExecutor"},
+				"properties": map[string]interface{}{"checkpointRef": "session_main"},
+				"onSuccess":  "session_main",
+				"onFailure":  "prompt_credentials",
+			},
+			{
+				"id":   "prompt_credentials",
+				"type": "PROMPT",
+				"prompts": []map[string]interface{}{{
+					"inputs": credentialInputs,
+					"action": map[string]interface{}{"ref": "action_001", "nextNode": "credentials_auth"},
+				}},
+			},
+			{
+				"id":   "credentials_auth",
+				"type": "TASK_EXECUTION",
+				"executor": map[string]interface{}{
+					"name":   "CredentialsAuthExecutor",
+					"inputs": credentialInputs,
+				},
+				"onSuccess":    "session_main",
+				"onIncomplete": "prompt_credentials",
+			},
+			{
+				"id":        "session_main",
+				"type":      "TASK_EXECUTION",
+				"executor":  map[string]interface{}{"name": "SessionExecutor"},
+				"onSuccess": "authorization_check",
+			},
+			{
+				"id":        "authorization_check",
+				"type":      "TASK_EXECUTION",
+				"executor":  map[string]interface{}{"name": "AuthorizationExecutor"},
+				"onSuccess": "auth_assert",
+			},
+			{
+				"id":        "auth_assert",
+				"type":      "TASK_EXECUTION",
+				"executor":  map[string]interface{}{"name": "AuthAssertExecutor"},
+				"onSuccess": "end",
+			},
+			{"id": "end", "type": "END"},
+		},
+	}
+
+	// directAuthFlow signs a user in without a session step, so its sign-ins record no SSO session.
+	directAuthFlow = testutils.Flow{
+		Name:     "Session API Test Direct Sign-In Flow",
+		FlowType: "AUTHENTICATION",
+		Handle:   "direct_auth_flow_session_api_test",
+		Nodes: []map[string]interface{}{
+			{"id": "start", "type": "START", "onSuccess": "prompt_credentials"},
+			{
+				"id":   "prompt_credentials",
+				"type": "PROMPT",
+				"prompts": []map[string]interface{}{{
+					"inputs": credentialInputs,
+					"action": map[string]interface{}{"ref": "action_001", "nextNode": "credentials_auth"},
+				}},
+			},
+			{
+				"id":   "credentials_auth",
+				"type": "TASK_EXECUTION",
+				"executor": map[string]interface{}{
+					"name":   "CredentialsAuthExecutor",
+					"inputs": credentialInputs,
+				},
+				"onSuccess":    "authorization_check",
+				"onIncomplete": "prompt_credentials",
+			},
+			{
+				"id":        "authorization_check",
+				"type":      "TASK_EXECUTION",
+				"executor":  map[string]interface{}{"name": "AuthorizationExecutor"},
+				"onSuccess": "auth_assert",
+			},
+			{
+				"id":        "auth_assert",
+				"type":      "TASK_EXECUTION",
+				"executor":  map[string]interface{}{"name": "AuthAssertExecutor"},
+				"onSuccess": "end",
+			},
+			{"id": "end", "type": "END"},
+		},
+	}
+
+	// signOutFlow ends the SSO session the sign-in flow recorded.
+	signOutFlow = testutils.Flow{
+		Name:     "Session API Test Sign-Out Flow",
+		FlowType: "SIGNOUT",
+		Handle:   "signout_flow_session_api_test",
+		Nodes: []map[string]interface{}{
+			{"id": "start", "type": "START", "onSuccess": "session_signout"},
+			{
+				"id":        "session_signout",
+				"type":      "TASK_EXECUTION",
+				"executor":  map[string]interface{}{"name": "SessionSignOutExecutor"},
+				"onSuccess": "end",
+			},
+			{"id": "end", "type": "END"},
+		},
+	}
+)
+
+// SessionAPITestSuite exercises the session management API against the live server.
+type SessionAPITestSuite struct {
+	suite.Suite
+	userTypeID    string
+	authFlowID    string
+	signOutFlowID string
+	applicationID string
+	userIDs       []string
+	// childOUIDs are deleted after the users, which can be shared into them, and before the suite's own unit.
+	childOUIDs []string
+}
+
+func TestSessionAPITestSuite(t *testing.T) {
+	suite.Run(t, new(SessionAPITestSuite))
+}
+
+func (ts *SessionAPITestSuite) SetupSuite() {
+	ouID, err := testutils.CreateOrganizationUnit(testOU)
+	ts.Require().NoError(err, "Failed to create the test organization unit")
+	testOUID = ouID
+
+	testUserType.OUID = ouID
+	ts.userTypeID, err = testutils.CreateUserType(testUserType)
+	ts.Require().NoError(err, "Failed to create the test user type")
+
+	ts.authFlowID, err = testutils.CreateFlow(ssoAuthFlow)
+	ts.Require().NoError(err, "Failed to create the SSO sign-in flow")
+	ts.signOutFlowID, err = testutils.CreateFlow(signOutFlow)
+	ts.Require().NoError(err, "Failed to create the sign-out flow")
+
+	ts.applicationID = ts.createApplication(appName, clientID, clientSecret, ts.authFlowID,
+		[]string{"authorization_code", "refresh_token"})
+}
+
+func (ts *SessionAPITestSuite) TearDownSuite() {
+	if ts.applicationID != "" {
+		ts.logCleanup("application", ts.applicationID, testutils.DeleteApplication)
+	}
+	for _, userID := range ts.userIDs {
+		ts.logCleanup("user", userID, testutils.DeleteUser)
+	}
+	for _, ouID := range ts.childOUIDs {
+		ts.logCleanup("organization unit", ouID, testutils.DeleteOrganizationUnit)
+	}
+	for kind, id := range map[string]string{"sign-in flow": ts.authFlowID, "sign-out flow": ts.signOutFlowID} {
+		if id != "" {
+			ts.logCleanup(kind, id, testutils.DeleteFlow)
+		}
+	}
+	if ts.userTypeID != "" {
+		ts.logCleanup("user type", ts.userTypeID, testutils.DeleteUserType)
+	}
+	if testOUID != "" {
+		ts.logCleanup("organization unit", testOUID, testutils.DeleteOrganizationUnit)
+	}
+}
 
 // An administrator can list a user's live sessions, with the device, the IP and the participating
 // application recorded at sign-in, and the response carries no credential.
@@ -42,7 +270,7 @@ func (ts *SessionAPITestSuite) TestAdminListsUserSessions() {
 // session is listed once with both applications, in the order they joined, and appears under either one.
 func (ts *SessionAPITestSuite) TestSSOJoinListsBothApplications() {
 	userID := ts.createUser("session_api_join_user")
-	joinAppID := ts.createApplication("SessionAPIJoinApp", joinClientID, joinClientSecret,
+	joinAppID := ts.createApplication("SessionAPIJoinApp", joinClientID, joinClientSecret, ts.authFlowID,
 		[]string{"authorization_code", "refresh_token"})
 	defer ts.logCleanup("application", joinAppID, testutils.DeleteApplication)
 
@@ -121,6 +349,30 @@ func (ts *SessionAPITestSuite) TestSelfListMarksCurrentSession() {
 	ts.Equal(1, current, "exactly the session behind the token is current")
 }
 
+// A token that no SSO participant holds lists no session, even when its user has live sessions. Here the token
+// comes from a flow without a session step, which records no session.
+func (ts *SessionAPITestSuite) TestSelfListWithoutAnSSOParticipantIsEmpty() {
+	const username = "session_api_direct_user"
+	ts.createUser(username)
+	ts.signIn(ts.newSessionClient(), username, "openid", "direct_1")
+	directFlowID, err := testutils.CreateFlow(directAuthFlow)
+	ts.Require().NoError(err, "create the flow without a session step")
+	defer ts.logCleanup("sign-in flow", directFlowID, testutils.DeleteFlow)
+	directAppID := ts.createApplication("SessionAPIDirectApp", directClientID, clientSecret, directFlowID,
+		[]string{"authorization_code"})
+	defer ts.logCleanup("application", directAppID, testutils.DeleteApplication)
+
+	tokens := ts.signInAs(ts.newSessionClient(), directClientID, clientSecret, username, "openid", "direct_2")
+	ts.Require().NotEmpty(ts.tokenClaim(tokens.AccessToken, "tfid"), "the token must carry a token family")
+
+	var list testutils.SessionListView
+	status, raw := ts.getSessions(testutils.GetHTTPClientWithToken(tokens.AccessToken), "/users/me/sessions", &list)
+
+	ts.Require().Equal(http.StatusOK, status, raw)
+	ts.Zero(list.TotalResults, "the user's SSO session isn't listed for a token it didn't issue: %s", raw)
+	ts.Empty(list.Sessions)
+}
+
 // A session that has been signed out no longer appears in either listing.
 func (ts *SessionAPITestSuite) TestSignedOutSessionIsNotListed() {
 	userID := ts.createUser("session_api_signout_user")
@@ -177,7 +429,7 @@ func (ts *SessionAPITestSuite) TestOrgAdminSeesOnlyItsOU() {
 
 	userID := ts.createUser(listedUser)
 	ts.shareUserInto(userID, childOUID)
-	appID := ts.createApplication("SessionAPIOUApp", ouClientID, clientSecret,
+	appID := ts.createApplication("SessionAPIOUApp", ouClientID, clientSecret, ts.authFlowID,
 		[]string{"authorization_code", tokenExchangeGrant})
 	defer ts.logCleanup("application", appID, testutils.DeleteApplication)
 	ts.Require().NoError(testutils.ShareApplicationWithChildUnits(appID), "share the app into the child")
@@ -221,11 +473,25 @@ func (ts *SessionAPITestSuite) TestOrgAdminSeesOnlyItsOU() {
 	ts.Require().Equal(http.StatusOK, status, raw)
 	ts.Zero(bySuiteApp.TotalResults, "the suite's app signed in under the parent only")
 
+	var byApp testutils.SessionListView
+	status, raw = ts.getSessions(orgClient, "/sessions?appId="+url.QueryEscape(appID), &byApp)
+	ts.Require().Equal(http.StatusOK, status, raw)
+	ts.Require().Equal(1, byApp.TotalResults, raw)
+	ts.Require().Len(byApp.Sessions[0].Participants, 1, "only the app's participant in the child is shown")
+	ts.Equal(childOUID, byApp.Sessions[0].Participants[0].OUID)
+
 	var all testutils.SessionListView
 	status, raw = ts.getSessions(testutils.GetHTTPClient(), "/sessions?userId="+url.QueryEscape(userID), &all)
 	ts.Require().Equal(http.StatusOK, status, raw)
 	ts.Require().Equal(1, all.TotalResults, raw)
 	ts.Len(all.Sessions[0].Participants, 2, "the system administrator sees both units")
+
+	var allByApp testutils.SessionListView
+	status, raw = ts.getSessions(testutils.GetHTTPClient(), "/sessions?appId="+url.QueryEscape(appID), &allByApp)
+	ts.Require().Equal(http.StatusOK, status, raw)
+	ts.Require().Equal(1, allByApp.TotalResults, "an app signed in under two units is one session: %s", raw)
+	ts.Require().Len(allByApp.Sessions, 1, raw)
+	ts.Len(allByApp.Sessions[0].Participants, 2, "the app's participant in each unit is shown")
 
 	recordedOU := ts.participantOUs(all.Sessions[0].ID)
 	ts.Require().Equal(childOUID, recordedOU[ts.tokenClaim(childToken, "tfid")],

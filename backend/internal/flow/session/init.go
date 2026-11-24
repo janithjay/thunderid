@@ -15,12 +15,16 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/middleware"
 )
 
-// Initialize builds the SSO session Service and the hook that installs its termination listener.
-// Store construction stays inside this package: callers receive only the Service and never hold a
-// store. Timeouts fall back per field to the built-in
-// defaults so an unset (zero) value never makes sessions expire immediately.
-func Initialize(dbProvider provider.DBProviderInterface, deploymentID string,
-	timeouts Timeouts, criteriaRevoker CriteriaRevoker, ouEligibility OUEligibility) (Service, TerminationHook, error) {
+// Initialize builds the SSO session Service and the hook that installs its termination listener, and
+// registers the session management routes on mux. Store construction stays inside this package: callers
+// receive only the Service and never hold a store. Timeouts fall back per field to the built-in
+// defaults so an unset (zero) value never makes sessions expire immediately. The entity and entity type
+// services resolve the user names shown with each session; the application service, which is built later,
+// is injected with Service.SetApplicationReader.
+func Initialize(mux *http.ServeMux, dbProvider provider.DBProviderInterface, deploymentID string,
+	timeouts Timeouts, criteriaRevoker CriteriaRevoker, ouEligibility OUEligibility,
+	entities entity.EntityServiceInterface, entityTypes entitytype.EntityTypeServiceInterface) (
+	Service, TerminationHook, error) {
 	transactioner, err := dbProvider.GetRuntimePersistentDBTransactioner()
 	if err != nil {
 		return nil, nil, fmt.Errorf(
@@ -47,23 +51,12 @@ func Initialize(dbProvider provider.DBProviderInterface, deploymentID string,
 		ouEligibility:    ouEligibility,
 		terminationTopic: eventlistener.NewTopic[TerminatedSession]("session.terminated"),
 		timeouts:         timeouts,
+		entities:         entities,
+		entityTypes:      entityTypes,
 		logger:           log.GetLogger().With(log.String(log.LoggerKeyComponentName, "SSOSessionService")),
 	}
+	registerRoutes(mux, newSessionMgtHandler(svc))
 	return svc, svc.terminationTopic.Hook(), nil
-}
-
-// RegisterManagementRoutes registers the session management API routes, which list live SSO sessions. It is
-// the second phase of initialization: the server calls it once the application service exists, since the
-// application package depends on this one. sessions is the Service that Initialize returned. The entity,
-// entity type and application services resolve the names shown with each session.
-func RegisterManagementRoutes(mux *http.ServeMux, sessions Service, entities entity.EntityServiceInterface,
-	entityTypes entitytype.EntityTypeServiceInterface, apps applicationProvider) error {
-	lister, ok := sessions.(sessionLister)
-	if !ok {
-		return fmt.Errorf("the session service does not support listing sessions")
-	}
-	registerRoutes(mux, newSessionMgtHandler(newSessionMgtService(lister, entities, entityTypes, apps)))
-	return nil
 }
 
 // registerRoutes registers the routes for session management operations.

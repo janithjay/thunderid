@@ -228,33 +228,34 @@ var (
 	// unit, for a caller confined to it.
 
 	// queryListLiveSessionsBySubjectInOU returns one page of a subject's live sessions with an application
-	// signed in under the organization unit, most recently active first. Backed by idx_session_subject.
+	// signed in under the organization unit, most recently active first. Backed by idx_session_subject, with
+	// each session's participants matched on the participant table's key.
 	queryListLiveSessionsBySubjectInOU = model.DBQuery{
 		ID: "SEQ-SESS-23",
-		Query: `SELECT SESSION_ID, SUBJECT_ID, FLOW_ID, FLOW_VERSION, FLOW_EXECUTION_ID, HANDLE_ID, ` +
-			`AUTHENTICATED_AT, CREATED_AT, LAST_ACTIVE_AT, IDLE_EXPIRES_AT, ABSOLUTE_EXPIRES_AT, ` +
-			`PROPERTIES, STATE, VERSION ` +
-			`FROM "SESSION" WHERE SUBJECT_ID = $1 ` +
-			`AND SESSION_ID IN (SELECT P.SESSION_ID FROM "SESSION_PARTICIPANT" P ` +
-			`WHERE P.OU_ID = $6 AND P.DEPLOYMENT_ID = $5) ` +
-			`AND TYPE = 'SSO' AND STATE = 'ACTIVE' ` +
-			`AND (IDLE_EXPIRES_AT IS NULL OR IDLE_EXPIRES_AT > $2) ` +
-			`AND (ABSOLUTE_EXPIRES_AT IS NULL OR ABSOLUTE_EXPIRES_AT > $2) ` +
-			`AND DEPLOYMENT_ID = $5 ` +
-			`ORDER BY LAST_ACTIVE_AT DESC, SESSION_ID DESC LIMIT $3 OFFSET $4`,
+		Query: `SELECT S.SESSION_ID, S.SUBJECT_ID, S.FLOW_ID, S.FLOW_VERSION, S.FLOW_EXECUTION_ID, ` +
+			`S.HANDLE_ID, S.AUTHENTICATED_AT, S.CREATED_AT, S.LAST_ACTIVE_AT, S.IDLE_EXPIRES_AT, ` +
+			`S.ABSOLUTE_EXPIRES_AT, S.PROPERTIES, S.STATE, S.VERSION ` +
+			`FROM "SESSION" S WHERE S.SUBJECT_ID = $1 ` +
+			`AND EXISTS (SELECT 1 FROM "SESSION_PARTICIPANT" P WHERE P.SESSION_ID = S.SESSION_ID ` +
+			`AND P.DEPLOYMENT_ID = S.DEPLOYMENT_ID AND P.OU_ID = $2) ` +
+			`AND S.TYPE = 'SSO' AND S.STATE = 'ACTIVE' ` +
+			`AND (S.IDLE_EXPIRES_AT IS NULL OR S.IDLE_EXPIRES_AT > $3) ` +
+			`AND (S.ABSOLUTE_EXPIRES_AT IS NULL OR S.ABSOLUTE_EXPIRES_AT > $3) ` +
+			`AND S.DEPLOYMENT_ID = $6 ` +
+			`ORDER BY S.LAST_ACTIVE_AT DESC, S.SESSION_ID DESC LIMIT $4 OFFSET $5`,
 	}
 
 	// queryCountLiveSessionsBySubjectInOU counts a subject's live sessions with an application signed in
 	// under the organization unit.
 	queryCountLiveSessionsBySubjectInOU = model.DBQuery{
 		ID: "SEQ-SESS-24",
-		Query: `SELECT COUNT(*) AS total FROM "SESSION" WHERE SUBJECT_ID = $1 ` +
-			`AND SESSION_ID IN (SELECT P.SESSION_ID FROM "SESSION_PARTICIPANT" P ` +
-			`WHERE P.OU_ID = $4 AND P.DEPLOYMENT_ID = $3) ` +
-			`AND TYPE = 'SSO' AND STATE = 'ACTIVE' ` +
-			`AND (IDLE_EXPIRES_AT IS NULL OR IDLE_EXPIRES_AT > $2) ` +
-			`AND (ABSOLUTE_EXPIRES_AT IS NULL OR ABSOLUTE_EXPIRES_AT > $2) ` +
-			`AND DEPLOYMENT_ID = $3`,
+		Query: `SELECT COUNT(*) AS total FROM "SESSION" S WHERE S.SUBJECT_ID = $1 ` +
+			`AND EXISTS (SELECT 1 FROM "SESSION_PARTICIPANT" P WHERE P.SESSION_ID = S.SESSION_ID ` +
+			`AND P.DEPLOYMENT_ID = S.DEPLOYMENT_ID AND P.OU_ID = $2) ` +
+			`AND S.TYPE = 'SSO' AND S.STATE = 'ACTIVE' ` +
+			`AND (S.IDLE_EXPIRES_AT IS NULL OR S.IDLE_EXPIRES_AT > $3) ` +
+			`AND (S.ABSOLUTE_EXPIRES_AT IS NULL OR S.ABSOLUTE_EXPIRES_AT > $3) ` +
+			`AND S.DEPLOYMENT_ID = $4`,
 	}
 
 	// queryListLiveSessionsByAppInOU returns one page of the live sessions the application has joined under
@@ -266,12 +267,12 @@ var (
 			`S.ABSOLUTE_EXPIRES_AT, S.PROPERTIES, S.STATE, S.VERSION ` +
 			`FROM "SESSION" S ` +
 			`WHERE S.SESSION_ID IN (SELECT P.SESSION_ID FROM "SESSION_PARTICIPANT" P ` +
-			`WHERE P.APP_ID = $1 AND P.OU_ID = $6 AND P.DEPLOYMENT_ID = $5) ` +
+			`WHERE P.APP_ID = $1 AND P.OU_ID = $2 AND P.DEPLOYMENT_ID = $6) ` +
 			`AND S.TYPE = 'SSO' AND S.STATE = 'ACTIVE' ` +
-			`AND (S.IDLE_EXPIRES_AT IS NULL OR S.IDLE_EXPIRES_AT > $2) ` +
-			`AND (S.ABSOLUTE_EXPIRES_AT IS NULL OR S.ABSOLUTE_EXPIRES_AT > $2) ` +
-			`AND S.DEPLOYMENT_ID = $5 ` +
-			`ORDER BY S.LAST_ACTIVE_AT DESC, S.SESSION_ID DESC LIMIT $3 OFFSET $4`,
+			`AND (S.IDLE_EXPIRES_AT IS NULL OR S.IDLE_EXPIRES_AT > $3) ` +
+			`AND (S.ABSOLUTE_EXPIRES_AT IS NULL OR S.ABSOLUTE_EXPIRES_AT > $3) ` +
+			`AND S.DEPLOYMENT_ID = $6 ` +
+			`ORDER BY S.LAST_ACTIVE_AT DESC, S.SESSION_ID DESC LIMIT $4 OFFSET $5`,
 	}
 
 	// queryCountLiveSessionsByAppInOU counts the live sessions the application has joined under the
@@ -280,11 +281,11 @@ var (
 		ID: "SEQ-SESS-26",
 		Query: `SELECT COUNT(*) AS total FROM "SESSION" S ` +
 			`WHERE S.SESSION_ID IN (SELECT P.SESSION_ID FROM "SESSION_PARTICIPANT" P ` +
-			`WHERE P.APP_ID = $1 AND P.OU_ID = $4 AND P.DEPLOYMENT_ID = $3) ` +
+			`WHERE P.APP_ID = $1 AND P.OU_ID = $2 AND P.DEPLOYMENT_ID = $4) ` +
 			`AND S.TYPE = 'SSO' AND S.STATE = 'ACTIVE' ` +
-			`AND (S.IDLE_EXPIRES_AT IS NULL OR S.IDLE_EXPIRES_AT > $2) ` +
-			`AND (S.ABSOLUTE_EXPIRES_AT IS NULL OR S.ABSOLUTE_EXPIRES_AT > $2) ` +
-			`AND S.DEPLOYMENT_ID = $3`,
+			`AND (S.IDLE_EXPIRES_AT IS NULL OR S.IDLE_EXPIRES_AT > $3) ` +
+			`AND (S.ABSOLUTE_EXPIRES_AT IS NULL OR S.ABSOLUTE_EXPIRES_AT > $3) ` +
+			`AND S.DEPLOYMENT_ID = $4`,
 	}
 
 	// queryGetSubjectParticipantByTokenFamily returns the participant of one of the subject's SSO sessions

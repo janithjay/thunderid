@@ -75,6 +75,7 @@ func InitDataPlanePermissions(handle string) {
 		AgentTypeCreate: orgChild(ResourceTypeAgentType, catalogActionCreate),
 		AgentTypeUpdate: orgChild(ResourceTypeAgentType, catalogActionUpdate),
 		AgentTypeDelete: orgChild(ResourceTypeAgentType, catalogActionDelete),
+		SessionView:     orgChild(ResourceTypeSession, catalogActionView),
 
 		NotificationTemplate:       org,
 		NotificationTemplateView:   org,
@@ -127,8 +128,6 @@ func InitDataPlanePermissions(handle string) {
 		ServerConfigUpdate:  system,
 		ConfigVersionView:   system,
 		ConfigVersionCreate: system,
-
-		SessionView: buildPermission(handle, "org", string(ResourceTypeSession), catalogActionView),
 	}
 	p.Catalog = append([]string{org}, buildCatalog(handle, "org", dataPlaneOrgCatalog)...)
 	activatePermissions(p)

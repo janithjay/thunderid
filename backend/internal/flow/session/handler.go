@@ -18,11 +18,11 @@ import (
 
 // sessionMgtHandler serves the session management endpoints.
 type sessionMgtHandler struct {
-	svc sessionMgtServiceInterface
+	svc managementService
 }
 
 // newSessionMgtHandler creates the session management handler.
-func newSessionMgtHandler(svc sessionMgtServiceInterface) *sessionMgtHandler {
+func newSessionMgtHandler(svc managementService) *sessionMgtHandler {
 	return &sessionMgtHandler{svc: svc}
 }
 

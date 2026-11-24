@@ -508,6 +508,46 @@ func (_c *ServiceMock_SaveCheckpoint_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// SetApplicationReader provides a mock function for the type ServiceMock
+func (_mock *ServiceMock) SetApplicationReader(apps session.ApplicationReader) {
+	_mock.Called(apps)
+	return
+}
+
+// ServiceMock_SetApplicationReader_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetApplicationReader'
+type ServiceMock_SetApplicationReader_Call struct {
+	*mock.Call
+}
+
+// SetApplicationReader is a helper method to define mock.On call
+//   - apps session.ApplicationReader
+func (_e *ServiceMock_Expecter) SetApplicationReader(apps any) *ServiceMock_SetApplicationReader_Call {
+	return &ServiceMock_SetApplicationReader_Call{Call: _e.mock.On("SetApplicationReader", apps)}
+}
+
+func (_c *ServiceMock_SetApplicationReader_Call) Run(run func(apps session.ApplicationReader)) *ServiceMock_SetApplicationReader_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 session.ApplicationReader
+		if args[0] != nil {
+			arg0 = args[0].(session.ApplicationReader)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *ServiceMock_SetApplicationReader_Call) Return() *ServiceMock_SetApplicationReader_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *ServiceMock_SetApplicationReader_Call) RunAndReturn(run func(apps session.ApplicationReader)) *ServiceMock_SetApplicationReader_Call {
+	_c.Run(run)
+	return _c
+}
+
 // Terminate provides a mock function for the type ServiceMock
 func (_mock *ServiceMock) Terminate(ctx context.Context, handle string, flowID string) (*session.Session, error) {
 	ret := _mock.Called(ctx, handle, flowID)
