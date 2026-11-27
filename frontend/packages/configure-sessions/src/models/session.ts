@@ -54,3 +54,10 @@ export interface SessionListResponse {
  * @public
  */
 export type SessionFilter = {userId: string} | {appId: string};
+
+/**
+ * What to revoke: one session, or every session of a user.
+ *
+ * @public
+ */
+export type RevokeTarget = {sessionId: string} | {userId: string};

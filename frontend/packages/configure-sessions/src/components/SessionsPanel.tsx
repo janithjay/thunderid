@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {QueryErrorNotice, SettingsCard} from '@thunderid/components';
+import {useCapabilitiesContext} from '@thunderid/contexts';
 import {isForbidden} from '@thunderid/utils';
-import {Box, CircularProgress, Stack, TablePagination, Typography} from '@wso2/oxygen-ui';
+import {Box, Button, CircularProgress, Stack, TablePagination, Typography} from '@wso2/oxygen-ui';
 import {useState, type JSX} from 'react';
 import {useTranslation} from 'react-i18next';
 import SessionItem from './SessionItem';
+import SessionRevokeDialog from './SessionRevokeDialog';
 import useGetSessions from '../api/useGetSessions';
-import type {SessionFilter} from '../models/session';
+import type {RevokeTarget, SessionFilter} from '../models/session';
 
 const PAGE_SIZES = [10, 25, 50];
 
@@ -19,14 +21,24 @@ export interface SessionsPanelProps {
 
 /**
  * The live SSO sessions of a user or of an application. On an application's panel each session also names
- * its user.
+ * its user. An admin who may revoke sessions can revoke each one, and on a user's panel all of them.
  */
 export default function SessionsPanel({filter}: SessionsPanelProps): JSX.Element {
   const {t} = useTranslation('sessions');
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [revokeOpen, setRevokeOpen] = useState(false);
+  // Kept after the dialog closes, so its text doesn't change while it fades out.
+  const [revokeTarget, setRevokeTarget] = useState<RevokeTarget | null>(null);
+  const {can} = useCapabilitiesContext();
+  const canRevoke = can('session', 'delete');
   const userId = 'userId' in filter ? filter.userId : undefined;
+
+  const openRevoke = (target: RevokeTarget): void => {
+    setRevokeTarget(target);
+    setRevokeOpen(true);
+  };
 
   const {data, isLoading, isPlaceholderData, error, refetch} = useGetSessions(filter, pageSize, page * pageSize);
   const sessions = data?.sessions ?? [];
@@ -82,6 +94,7 @@ export default function SessionsPanel({filter}: SessionsPanelProps): JSX.Element
             expanded={expandedId === session.id}
             onToggle={() => setExpandedId(expandedId === session.id ? null : session.id)}
             showUser={!userId}
+            onRevoke={canRevoke ? () => openRevoke({sessionId: session.id}) : undefined}
           />
         ))}
         {total > PAGE_SIZES[0] && (
@@ -114,8 +127,16 @@ export default function SessionsPanel({filter}: SessionsPanelProps): JSX.Element
           ? t('panel.userDescription', 'Where this user is signed in.')
           : t('panel.appDescription', 'Sessions that signed in to this application.')
       }
+      headerAction={
+        userId && canRevoke && sessions.length > 0 ? (
+          <Button variant="outlined" color="error" size="small" onClick={() => openRevoke({userId})}>
+            {t('revoke.allTitle', 'Revoke all sessions')}
+          </Button>
+        ) : undefined
+      }
     >
       {content}
+      <SessionRevokeDialog open={revokeOpen} target={revokeTarget} onClose={() => setRevokeOpen(false)} />
     </SettingsCard>
   );
 }

@@ -1,6 +1,7 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
+import {CapabilitiesProvider} from '@thunderid/contexts';
 import {fireEvent, render, screen} from '@thunderid/test-utils';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Session} from '../../models/session';
@@ -10,6 +11,18 @@ const {getSessionsMock} = vi.hoisted(() => ({
   getSessionsMock: vi.fn(),
 }));
 vi.mock('../../api/useGetSessions', () => ({default: getSessionsMock}));
+
+const {revokeMock} = vi.hoisted(() => ({
+  revokeMock: vi.fn(),
+}));
+vi.mock('../../api/useRevokeSessions', () => ({
+  default: () => ({mutate: revokeMock, reset: vi.fn(), isPending: false}),
+}));
+
+const viewOnly = {
+  can: (_resource: string, action = 'view') => action === 'view',
+  isLoading: false,
+};
 
 const session: Session = {
   id: 'sess-1',
@@ -42,6 +55,7 @@ function withSessions(sessions: Session[]): void {
 describe('SessionsPanel', () => {
   beforeEach(() => {
     getSessionsMock.mockReset();
+    revokeMock.mockReset();
   });
 
   it('lists a user’s sessions by device', () => {
@@ -341,5 +355,53 @@ describe('SessionsPanel', () => {
     expect(ends).toHaveAttribute('dateTime', session.absoluteExpiresAt);
     expect(await screen.findByText('Sep 30, 2026, 4:00:00 PM UTC')).toBeInTheDocument();
     expect(ends).toHaveAccessibleDescription('Sep 30, 2026, 4:00:00 PM UTC');
+  });
+
+  it('revokes a session from its details', () => {
+    withSessions([session]);
+
+    render(<SessionsPanel filter={{appId: 'app-1'}} />);
+    fireEvent.click(screen.getByRole('button', {name: /Chrome on macOS/}));
+    fireEvent.click(screen.getByRole('button', {name: 'Revoke session'}));
+
+    expect(screen.getByRole('dialog', {name: 'Revoke session'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name: 'Revoke'}));
+    expect(revokeMock).toHaveBeenCalledWith({sessionId: 'sess-1'}, expect.any(Object));
+  });
+
+  it('revokes every session of a user', () => {
+    withSessions([session]);
+
+    render(<SessionsPanel filter={{userId: 'user-1'}} />);
+    fireEvent.click(screen.getByRole('button', {name: 'Revoke all sessions'}));
+
+    expect(screen.getByRole('dialog', {name: 'Revoke all sessions'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name: 'Revoke'}));
+    expect(revokeMock).toHaveBeenCalledWith({userId: 'user-1'}, expect.any(Object));
+  });
+
+  it('offers no revoke all on an application panel or with no sessions', () => {
+    withSessions([session]);
+    const {unmount} = render(<SessionsPanel filter={{appId: 'app-1'}} />);
+    expect(screen.queryByRole('button', {name: 'Revoke all sessions'})).not.toBeInTheDocument();
+    unmount();
+
+    withSessions([]);
+    render(<SessionsPanel filter={{userId: 'user-1'}} />);
+    expect(screen.queryByRole('button', {name: 'Revoke all sessions'})).not.toBeInTheDocument();
+  });
+
+  it('offers no revoke to an admin who may only view sessions', () => {
+    withSessions([session]);
+
+    render(
+      <CapabilitiesProvider capabilities={viewOnly}>
+        <SessionsPanel filter={{userId: 'user-1'}} />
+      </CapabilitiesProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', {name: /Chrome on macOS/}));
+
+    expect(screen.queryByRole('button', {name: 'Revoke all sessions'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Revoke session'})).not.toBeInTheDocument();
   });
 });

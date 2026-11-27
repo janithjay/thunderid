@@ -4,6 +4,7 @@
 import {renderHook, waitFor} from '@thunderid/test-utils';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import useGetSessions from '../useGetSessions';
+import useRevokeSessions from '../useRevokeSessions';
 
 const mockHttpRequest = vi.fn();
 
@@ -65,5 +66,40 @@ describe('session APIs', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('revokes one session by its ID', async () => {
+    mockHttpRequest.mockResolvedValue({});
+
+    const {result, queryClient} = renderHook(() => useRevokeSessions());
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    result.current.mutate({sessionId: 'sess 1'});
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockHttpRequest).toHaveBeenCalledWith(
+      expect.objectContaining({url: 'https://api.test.com/sessions/sess%201', method: 'DELETE'}),
+    );
+    expect(invalidate).toHaveBeenCalledWith({queryKey: ['sessions']});
+  });
+
+  it('revokes every session of a user', async () => {
+    mockHttpRequest.mockResolvedValue({});
+
+    const {result} = renderHook(() => useRevokeSessions());
+    result.current.mutate({userId: 'user 1'});
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockHttpRequest).toHaveBeenCalledWith(
+      expect.objectContaining({url: 'https://api.test.com/sessions?userId=user+1', method: 'DELETE'}),
+    );
+  });
+
+  it('reports a failed revoke', async () => {
+    mockHttpRequest.mockRejectedValue(new Error('revoke failed'));
+
+    const {result} = renderHook(() => useRevokeSessions());
+    result.current.mutate({sessionId: 'sess-1'});
+
+    await waitFor(() => expect(result.current.error?.message).toBe('revoke failed'));
   });
 });

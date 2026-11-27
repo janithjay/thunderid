@@ -3,7 +3,7 @@ title: Sessions
 docType: guide
 sidebar_position: 6
 persona: iam
-description: View the active sessions of a user or an application from the Console or the API, with or without Single Sign-On (SSO). Users can also list their own sessions.
+description: View and revoke the active sessions of a user or an application from the Console or the API, with or without Single Sign-On (SSO). Users can also list their own sessions.
 ---
 
 import Tabs from '@theme/Tabs';
@@ -11,7 +11,7 @@ import TabItem from '@theme/TabItem';
 
 # Manage Sessions
 
-A session records that a user signed in. A sign-in through a flow with Single Sign-On (SSO) enabled records an SSO session, which other applications on that flow can reuse. A sign-in through a flow without SSO records a direct session of its own, unless direct sessions are turned off. You can view the active sessions of a user or an application, and the API marks each with its `type`, `SSO` or `DIRECT`.
+A session records that a user signed in. A sign-in through a flow with Single Sign-On (SSO) enabled records an SSO session, which other applications on that flow can reuse. A sign-in through a flow without SSO records a direct session of its own, unless direct sessions are turned off. You can view and revoke the active sessions of a user or an application, and the API marks each with its `type`, `SSO` or `DIRECT`.
 
 For how sessions and SSO work, see [Sessions and Single Sign-On](../../../key-concepts/authentication/sessions).
 
@@ -20,6 +20,7 @@ For how sessions and SSO work, see [Sessions and Single Sign-On](../../../key-co
 - <ProductName /> running locally. See [Get <ProductName />](../../../getting-started/get-thunderid).
 - A user who has signed in to an application. A sign-in without SSO records a session only while direct sessions are on, which they are by default. See [Sign-Ins Without SSO](../../../key-concepts/authentication/sessions#sign-ins-without-sso).
 - The `org:session:view` permission, which reaches the organization unit you hold it in, or the `system` permission, which reaches every organization unit. See [System Permissions](../manage-roles#system-permissions).
+- To revoke sessions, the `org:session:delete` permission as well, or the `system` permission.
 
 ## View Sessions
 
@@ -45,11 +46,34 @@ Call `GET /sessions?userId=<user-id>` for a user's sessions, or `GET /sessions?a
 </TabItem>
 </Tabs>
 
+## Revoke Sessions
+
+Revoking a session signs the user out of every application in it, so their next sign-in to those applications asks for credentials again. Applications that registered a back-channel logout endpoint are notified.
+
+<Tabs groupId="session-config">
+<TabItem value="console" label="Console" default>
+
+1. Open the **Sessions** tab of a user or an application, as in [View Sessions](#view-sessions).
+2. Click a session to expand it, then click **Revoke session**.
+3. Click **Revoke** to confirm.
+
+To revoke every session of a user, click **Revoke all sessions** on the user's **Sessions** tab, then click **Revoke**. An application's **Sessions** tab has no **Revoke all sessions**, so revoke its sessions one at a time.
+
+Without the `org:session:delete` or `system` permission, the **Sessions** tab shows the sessions with no way to revoke them.
+
+</TabItem>
+<TabItem value="api" label="API">
+
+Call `DELETE /sessions/<session-id>` to revoke one session, or `DELETE /sessions?userId=<user-id>` to revoke every session of a user. Both return `204`, including for a session that has already ended. See the [Sessions API Reference](../../../apis#tag/sessions).
+
+</TabItem>
+</Tabs>
+
 ## Organization Units
 
 One session can hold applications from more than one organization unit. For example, a user who switches organization in an application shared between two units stays in the same session, and the application appears once for each unit, with its `ouId`.
 
-With `org:session:view`, you see only the sessions with an application signed in under your organization unit, and only those applications. See [System Permissions](../manage-roles#system-permissions).
+With `org:session:view`, you see only the sessions with an application signed in under your organization unit, and only those applications. With `org:session:delete`, you revoke only those sessions, and each one ends whole, signing the user out of its applications in other units too. See [System Permissions](../manage-roles#system-permissions).
 
 ## Let Users View Their Own Sessions
 

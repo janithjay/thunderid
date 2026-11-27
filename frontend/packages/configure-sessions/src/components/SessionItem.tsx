@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {formatRelativeTime} from '@thunderid/utils';
-import {Accordion, AccordionDetails, Box, ButtonBase, Link, Stack, Tooltip, Typography} from '@wso2/oxygen-ui';
+import {Accordion, AccordionDetails, Box, Button, ButtonBase, Link, Stack, Tooltip, Typography} from '@wso2/oxygen-ui';
 import {ChevronDown, Smartphone} from '@wso2/oxygen-ui-icons-react';
 import type {JSX, ReactNode} from 'react';
 import {useTranslation} from 'react-i18next';
@@ -20,6 +20,8 @@ export interface SessionItemProps {
   onToggle: () => void;
   /** Whether to name the session's user, as on an application's panel. */
   showUser: boolean;
+  /** Asks to revoke the session. Without it the session can't be revoked from here. */
+  onRevoke?: () => void;
 }
 
 function DetailField({label, children}: {label: string; children: ReactNode}): JSX.Element {
@@ -136,7 +138,13 @@ function LastActive({session, showUser}: {session: Session; showUser: boolean}):
  * One session as an expandable card: the device and when it was last active, and when expanded, what was
  * recorded about it in two rows: what and when it was last used, then where and when it began and ends.
  */
-export default function SessionItem({session, expanded, onToggle, showUser}: SessionItemProps): JSX.Element {
+export default function SessionItem({
+  session,
+  expanded,
+  onToggle,
+  showUser,
+  onRevoke = undefined,
+}: SessionItemProps): JSX.Element {
   const {t, i18n} = useTranslation('sessions');
   const routes = useSessionRoutes();
   const notRecorded = t('details.notRecorded', 'Not recorded');
@@ -298,6 +306,13 @@ export default function SessionItem({session, expanded, onToggle, showUser}: Ses
               </DetailField>
             )}
           </Box>
+          {onRevoke && (
+            <Box sx={{display: 'flex', justifyContent: 'flex-end', px: 2, pb: 2}}>
+              <Button variant="outlined" color="error" size="small" onClick={onRevoke}>
+                {t('revoke.title', 'Revoke session')}
+              </Button>
+            </Box>
+          )}
         </AccordionDetails>
       </Accordion>
     </Box>

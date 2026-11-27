@@ -7542,6 +7542,18 @@ const translations = {
     'details.lastActiveIp': 'IP address',
     'details.sessionEnds': 'Session ends',
     'details.notRecorded': 'Not recorded',
+    'revoke.title': 'Revoke session',
+    'revoke.allTitle': 'Revoke all sessions',
+    'revoke.message':
+      'The user is signed out of every application in this session, and must sign in again to use them.',
+    'revoke.allMessage':
+      'The user is signed out of every application on every device, and must sign in again to use them.',
+    'revoke.disclaimer': 'This action cannot be undone.',
+    'revoke.confirm': 'Revoke',
+    'revoke.pending': 'Revoking...',
+    'revoke.success': 'Session revoked',
+    'revoke.allSuccess': 'Sessions revoked',
+    'revoke.error': 'Failed to revoke. Please try again.',
   },
 
   // ============================================================================
