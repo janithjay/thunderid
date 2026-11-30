@@ -325,6 +325,12 @@ const (
 	// RuntimeKeyBindingMessage holds the human-readable binding message displayed to the user
 	// on both the consumption device and the authentication device to correlate the CIBA request.
 	RuntimeKeyBindingMessage = "bindingMessage"
+	// RuntimeKeyInitiatingClientIP holds the IP of the client that started a flow another device
+	// completes, such as a CIBA client or a device grant's device. A session the flow creates records it
+	// in place of the completing request's IP.
+	RuntimeKeyInitiatingClientIP = "initiatingClientIp"
+	// RuntimeKeyInitiatingClientUserAgent holds the User-Agent of that client, recorded the same way.
+	RuntimeKeyInitiatingClientUserAgent = "initiatingClientUserAgent"
 	// RuntimeKeyEntityState holds the entity existence state, set by the IdentifyingExecutor in
 	// check_state and resolve modes, or by the federated auth executors and the linking executor
 	// once the identity resolves to an entity. The federated auth executors set it to ambiguous when

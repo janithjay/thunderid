@@ -58,6 +58,7 @@ sequenceDiagram
 | Browser verification | <ProductName /> returns a Gate verification URI with the client context. The complete URI can include the user code for prefill. The user must still submit it. |
 | Device Grant flow | Each application has an assigned Device Grant flow. The Console selects the default flow when you enable the grant; you can assign a compatible custom flow. |
 | Authentication and consent | The Device Grant flow calls the application's configured Authentication flow. That flow controls sign-in and whether consent is shown. |
+| Session record | The session the sign-in creates records the device's IP address and User-Agent from its device authorization request, not the browser the user approves in. |
 | Default request lifetime | 600 seconds. |
 | Default polling interval | 5 seconds. |
 | Polling responses | `authorization_pending` while approval is in progress; on an early poll, <ProductName /> returns `slow_down` and adds five seconds to the request's stored minimum polling interval; terminal errors for denied, expired, failed, or consumed requests |

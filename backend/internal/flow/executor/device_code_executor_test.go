@@ -52,6 +52,24 @@ func (s *DeviceCodeExecutorTestSuite) TestUsesStoredRequestIdentity() {
 	s.Equal("https://api.example.com", response.SharedRuntimeData[flowcommon.RuntimeKeyResourceServerIdentifier])
 	s.Equal("email", response.SharedRuntimeData[flowcommon.RuntimeKeyRequiredOptionalAttributes])
 	s.Equal("4200", response.SharedRuntimeData[flowcommon.RuntimeKeyUserAttributesCacheTTLSeconds])
+	s.NotContains(response.SharedRuntimeData, flowcommon.RuntimeKeyInitiatingClientIP)
+	s.NotContains(response.SharedRuntimeData, flowcommon.RuntimeKeyInitiatingClientUserAgent)
+}
+
+func (s *DeviceCodeExecutorTestSuite) TestSharesTheDeviceAsTheInitiatingClient() {
+	verifier := NewDeviceCodeVerifierMock(s.T())
+	verifier.EXPECT().VerifyUserCode(mock.Anything, "stored-app", "BCDF-GHJK").Return(
+		&providers.DeviceVerificationResult{ApplicationID: "stored-app", AuthID: "stored-request",
+			ClientIP: "198.51.100.20", ClientUserAgent: "SmartTV/2.0"}, nil)
+	executor := &deviceCodeExecutor{verifier: verifier}
+
+	response, err := executor.Execute(&providers.NodeContext{Context: context.Background(),
+		Application: providers.Application{ID: "stored-app"},
+		UserInputs:  map[string]string{deviceUserCodeInput: "BCDF-GHJK"}})
+
+	s.Require().NoError(err)
+	s.Equal("198.51.100.20", response.SharedRuntimeData[flowcommon.RuntimeKeyInitiatingClientIP])
+	s.Equal("SmartTV/2.0", response.SharedRuntimeData[flowcommon.RuntimeKeyInitiatingClientUserAgent])
 }
 
 func (s *DeviceCodeExecutorTestSuite) TestRepeatsPromptForUnavailableCode() {

@@ -21,6 +21,7 @@ import (
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
 	oauth2model "github.com/thunder-id/thunderid/internal/oauth/oauth2/model"
 	"github.com/thunder-id/thunderid/internal/runtimestore/inmemory"
+	sysContext "github.com/thunder-id/thunderid/internal/system/context"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/actorprovidermock"
@@ -71,7 +72,9 @@ func (s *DeviceAuthTestSuite) TestCreateGeneratesCodesAndPersistsRequest() {
 			UserAttributes: []string{"name"}}}}
 	service := newDeviceAuthServiceForApplication(s.T(), store, nil, cfg, client.ID)
 
-	result, err := service.InitiateDeviceAuthorization(context.Background(),
+	ctx := sysContext.WithRequestMetadata(context.Background(),
+		sysContext.RequestMetadata{ClientIP: "198.51.100.20", UserAgent: "SmartTV/2.0"})
+	result, err := service.InitiateDeviceAuthorization(ctx,
 		&DeviceAuthorizationRequest{Scope: "openid profile"}, client)
 
 	s.Require().NoError(err)
@@ -98,6 +101,24 @@ func (s *DeviceAuthTestSuite) TestCreateGeneratesCodesAndPersistsRequest() {
 	s.Require().Equal(int64(5), record.PollInterval)
 	s.Require().Zero(record.UserID)
 	s.Require().Zero(record.AuthorizedScopes)
+	s.Equal("198.51.100.20", record.ClientIP, "the request records the device's IP")
+	s.Equal("SmartTV/2.0", record.ClientUserAgent, "the request records the device's User-Agent")
+}
+
+func (s *DeviceAuthTestSuite) TestCreateRecordsNoClientWithoutRequestMetadata() {
+	store := newTestDeviceAuthStore(inmemory.Initialize("test-deployment"))
+	client := &providers.OAuthClient{ID: "application-1", ClientID: "device-client",
+		GrantTypes: []providers.GrantType{providers.GrantTypeDeviceCode}}
+	service := newDeviceAuthServiceForApplication(s.T(), store, nil, testhelpers.OAuthConfig(), client.ID)
+
+	result, err := service.InitiateDeviceAuthorization(context.Background(),
+		&DeviceAuthorizationRequest{Scope: "openid"}, client)
+
+	s.Require().NoError(err)
+	record, err := store.GetByDeviceCode(context.Background(), result.DeviceCode)
+	s.Require().NoError(err)
+	s.Empty(record.ClientIP)
+	s.Empty(record.ClientUserAgent)
 }
 
 func (s *DeviceAuthTestSuite) TestCreateRejectsClientWithoutDeviceGrant() {
@@ -168,12 +189,15 @@ func (s *DeviceAuthTestSuite) TestVerifyUserCodeUsesStoredApplication() {
 		State: DeviceStatePending, ExpiryTime: time.Now().Add(2 * time.Minute),
 		RequestedPermissions: "booking:read", Resources: []string{"https://api.example.com"},
 		RequiredOptionalAttributes: "email", UserAttributesCacheTTLSeconds: 4200,
+		ClientIP: "198.51.100.20", ClientUserAgent: "SmartTV/2.0",
 	}
 	s.Require().NoError(store.Add(context.Background(), record))
 	verifier := NewUserCodeVerifier(runtimeStore)
 
 	result, err := verifier.VerifyUserCode(context.Background(), "application-1", "bcdf-ghjk")
 	s.Require().NoError(err)
+	s.Equal("198.51.100.20", result.ClientIP)
+	s.Equal("SmartTV/2.0", result.ClientUserAgent)
 	s.Require().Equal("application-1", result.ApplicationID)
 	s.Require().Equal("request-1", result.AuthID)
 	s.Require().Equal("booking:read", result.RequestedPermissions)

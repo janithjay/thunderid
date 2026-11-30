@@ -34,6 +34,7 @@ import (
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
 	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/system/config"
+	sysContext "github.com/thunder-id/thunderid/internal/system/context"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/tests/mocks/attributecachemock"
 	"github.com/thunder-id/thunderid/tests/mocks/authn/assertmock"
@@ -3231,6 +3232,48 @@ func (suite *AuthAssertExecutorTestSuite) TestExecute_RecordsDirectSessionWithou
 	suite.Equal(recorded.SessionID, claims[oauth2const.ClaimSessionID])
 	suite.Equal(recorded.TokenFamilyID, claims[oauth2const.ClaimTokenFamilyID])
 	suite.NotContains(resp.RuntimeData, common.RuntimeKeySSOSessionID, "a later assertion must record its own")
+}
+
+func (suite *AuthAssertExecutorTestSuite) TestExecute_DirectSessionRecordsTheRequestingClient() {
+	sessionService := sessionmock.NewServiceMock(suite.T())
+	suite.newExecutorWithSessionService(sessionService)
+	var recorded session.CreateDirectInput
+	sessionService.On("CreateDirect", mock.Anything, mock.Anything).
+		Run(func(args mock.Arguments) { recorded = args.Get(1).(session.CreateDirectInput) }).
+		Return(nil)
+	suite.setupGetEntityReference("", "")
+	suite.expectAssertion()
+	ctx := directSessionContext(map[string]string{})
+	ctx.Context = sysContext.WithRequestMetadata(ctx.Context,
+		sysContext.RequestMetadata{ClientIP: "203.0.113.10", UserAgent: "Mozilla/5.0 (Macintosh) Chrome/140.0"})
+
+	_, err := suite.executor.Execute(ctx)
+
+	suite.Require().NoError(err)
+	suite.Equal(session.ClientInfo{IP: "203.0.113.10", UserAgent: "Mozilla/5.0 (Macintosh) Chrome/140.0"},
+		recorded.ClientInfo)
+}
+
+func (suite *AuthAssertExecutorTestSuite) TestExecute_DirectSessionRecordsTheInitiatingClient() {
+	sessionService := sessionmock.NewServiceMock(suite.T())
+	suite.newExecutorWithSessionService(sessionService)
+	var recorded session.CreateDirectInput
+	sessionService.On("CreateDirect", mock.Anything, mock.Anything).
+		Run(func(args mock.Arguments) { recorded = args.Get(1).(session.CreateDirectInput) }).
+		Return(nil)
+	suite.setupGetEntityReference("", "")
+	suite.expectAssertion()
+	ctx := directSessionContext(map[string]string{
+		common.RuntimeKeyInitiatingClientIP:        "198.51.100.20",
+		common.RuntimeKeyInitiatingClientUserAgent: "SmartTV/2.0",
+	})
+	ctx.Context = sysContext.WithRequestMetadata(ctx.Context,
+		sysContext.RequestMetadata{ClientIP: "203.0.113.10", UserAgent: "Mozilla/5.0 (iPhone) Safari/17.0"})
+
+	_, err := suite.executor.Execute(ctx)
+
+	suite.Require().NoError(err)
+	suite.Equal(session.ClientInfo{IP: "198.51.100.20", UserAgent: "SmartTV/2.0"}, recorded.ClientInfo)
 }
 
 // A family a Session node offered, such as on a save skipped for another subject, may be that subject's.

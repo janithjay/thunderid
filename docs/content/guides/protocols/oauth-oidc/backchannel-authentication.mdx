@@ -62,6 +62,7 @@ The flow proceeds in three phases:
 | `binding_message` | Optional; maximum 256 printable characters; <ProductName /> generates a default message when omitted |
 | Token issuance | Access token always issued; ID token issued when `openid` is in the scope; refresh token issued when `refresh_token` grant is configured on the client |
 | Actor claim | The access token carries an `act` claim naming the client when that client is an agent, or an application with `includeActClaim` enabled. See [Actor on the Issued Token](#actor-on-the-issued-token) |
+| Session record | The session the sign-in creates records the IP address and User-Agent of the backchannel authentication request, not the device the user approves on. When the request comes from the application's backend, the backend forwards the consumption device's address in `X-Forwarded-For` and is listed under `server.trusted_proxies` |
 | One-time use | <ProductName /> atomically marks the `auth_req_id` as consumed on the first successful token exchange; subsequent polls return `invalid_grant` |
 | Discovery | `backchannel_authentication_endpoint` is advertised in the OIDC discovery document |
 

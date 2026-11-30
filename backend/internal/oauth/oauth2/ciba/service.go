@@ -19,6 +19,7 @@ import (
 	flowcm "github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/executor"
 	"github.com/thunder-id/thunderid/internal/flow/flowexec"
+	"github.com/thunder-id/thunderid/internal/flow/session"
 	oauthconfig "github.com/thunder-id/thunderid/internal/oauth/config"
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/resourceindicators"
@@ -180,6 +181,16 @@ func (s *cibaService) InitiateBackchannelAuth(
 		flowcm.RuntimeKeyBindingMessage:                bindingMessage,
 		flowcm.RuntimeKeyForceConsentReprompt:          "true",
 	}
+	// The user approves on another device, so the session the flow creates records this client instead.
+	// It is shared, so a session created inside a flow the authentication flow calls records it too.
+	sharedRuntimeData := map[string]string{}
+	client := session.ClientInfoFrom(ctx)
+	if client.IP != "" {
+		sharedRuntimeData[flowcm.RuntimeKeyInitiatingClientIP] = client.IP
+	}
+	if client.UserAgent != "" {
+		sharedRuntimeData[flowcm.RuntimeKeyInitiatingClientUserAgent] = client.UserAgent
+	}
 	if request.ACRValues != "" {
 		runtimeData[flowcm.RuntimeKeyRequestedAuthClasses] = request.ACRValues
 	}
@@ -197,10 +208,11 @@ func (s *cibaService) InitiateBackchannelAuth(
 	}
 
 	flowStep, flowErr := s.flowExecService.InitiateAndExecute(ctx, &flowexec.FlowInitContext{
-		ApplicationID: oauthApp.ID,
-		FlowType:      string(providers.FlowTypeAuthentication),
-		RuntimeData:   runtimeData,
-		ExpirySeconds: expiresIn,
+		ApplicationID:     oauthApp.ID,
+		FlowType:          string(providers.FlowTypeAuthentication),
+		RuntimeData:       runtimeData,
+		SharedRuntimeData: sharedRuntimeData,
+		ExpirySeconds:     expiresIn,
 		InitialInputs: map[string]string{
 			oauth2const.RequestParamLoginHint: loginHint,
 		},

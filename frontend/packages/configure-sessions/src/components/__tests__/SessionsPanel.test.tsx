@@ -265,6 +265,18 @@ describe('SessionsPanel', () => {
     expect(screen.getByRole('button', {name: /^Console on iOS/})).toBeInTheDocument();
   });
 
+  it('names a client that is not a browser as a device by its product', () => {
+    withSessions([{...session, userAgent: 'SmartTV/2.0'}]);
+
+    render(<SessionsPanel filter={{userId: 'user-1'}} />);
+    fireEvent.click(screen.getByRole('button', {name: /^Console/}));
+
+    expect(screen.getByText('Device')).toBeInTheDocument();
+    expect(screen.getByText('SmartTV 2.0')).toBeInTheDocument();
+    expect(screen.queryByText('OS and browser')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not recorded')).not.toBeInTheDocument();
+  });
+
   it('says what was not recorded about a session', () => {
     withSessions([
       {...session, userAgent: undefined, lastActiveIp: undefined, creationIp: undefined, participants: []},

@@ -11,6 +11,11 @@ export interface UserAgentDescription {
   os?: string;
   /** Whether a mobile SDK sent it, so the session is a native app's and has no browser. */
   app?: boolean;
+  /**
+   * The name and version a client that is not a browser gives itself, such as "SmartTV 2.0" for `SmartTV/2.0`.
+   * Set only when no browser or operating system is recognized.
+   */
+  client?: string;
 }
 
 // The User-Agent the mobile SDKs send: `ThunderID-Android/1.4.0 (Android 14; Google Pixel 8)`, or the
@@ -38,6 +43,9 @@ const OPERATING_SYSTEMS: [RegExp, string][] = [
   [/\bLinux\b/, 'Linux'],
 ];
 
+// The first product token of a User-Agent: a name, optionally followed by `/` and a version.
+const PRODUCT = /^([A-Za-z][\w.-]*)(?:\/([\w.-]+))?/;
+
 function firstMatch(userAgent: string, patterns: [RegExp, string][]): string | undefined {
   return patterns.find(([pattern]) => pattern.test(userAgent))?.[1];
 }
@@ -57,8 +65,14 @@ export default function describeUserAgent(userAgent: string | undefined): UserAg
   if (native) {
     return {device: native[2]?.trim() || undefined, os: native[1], app: true};
   }
-  return {
-    browser: firstMatch(userAgent, BROWSERS),
-    os: firstMatch(userAgent, OPERATING_SYSTEMS),
-  };
+  const browser = firstMatch(userAgent, BROWSERS);
+  const os = firstMatch(userAgent, OPERATING_SYSTEMS);
+  if (browser ?? os) {
+    return {browser, os};
+  }
+  const product = PRODUCT.exec(userAgent.trim());
+  if (!product) {
+    return {};
+  }
+  return {client: product[2] ? `${product[1]} ${product[2]}` : product[1]};
 }

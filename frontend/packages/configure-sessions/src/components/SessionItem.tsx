@@ -140,7 +140,7 @@ export default function SessionItem({session, expanded, onToggle, showUser}: Ses
   const {t, i18n} = useTranslation('sessions');
   const routes = useSessionRoutes();
   const notRecorded = t('details.notRecorded', 'Not recorded');
-  const {browser, os, device: model, app} = describeUserAgent(session.userAgent);
+  const {browser, os, device: model, app, client: product} = describeUserAgent(session.userAgent);
   // A mobile SDK's session is named by its device model alone; its operating system and applications are
   // in the details. One without a model has no browser, so the application stands in for it.
   const client = browser ?? session.participants[0]?.appName;
@@ -185,6 +185,8 @@ export default function SessionItem({session, expanded, onToggle, showUser}: Ses
     deviceParts.push({key: 'browser', label: browser, icon: <PlatformIcon name={browser} kind="browser" />});
   }
   if (model) deviceParts.push({key: 'model', label: model, icon: <Smartphone size={16} aria-hidden />});
+  // A client that is not a browser, such as a device grant's device, is named by the product it gives itself.
+  const clientLabel = app || product ? t('details.device', 'Device') : t('details.osAndBrowser', 'OS and browser');
   // Shown only when they differ from the IP address and sign-in time already shown.
   const showCreationIp = session.creationIp !== undefined && session.creationIp !== session.lastActiveIp;
   const showAuthenticatedAt = session.authenticatedAt !== session.createdAt;
@@ -245,8 +247,8 @@ export default function SessionItem({session, expanded, onToggle, showUser}: Ses
               p: 2,
             }}
           >
-            <DetailField label={app ? t('details.device', 'Device') : t('details.osAndBrowser', 'OS and browser')}>
-              {deviceParts.length > 0 ? (
+            <DetailField label={clientLabel}>
+              {deviceParts.length > 0 && (
                 <Stack direction="row" alignItems="center" flexWrap="wrap" columnGap={1} rowGap={0.5}>
                   {deviceParts.map(({key, label, icon}, index) => (
                     <Stack key={key} direction="row" alignItems="center" columnGap={1}>
@@ -259,9 +261,15 @@ export default function SessionItem({session, expanded, onToggle, showUser}: Ses
                     </Stack>
                   ))}
                 </Stack>
-              ) : (
-                plain(undefined)
               )}
+              {deviceParts.length === 0 && product && (
+                <Tooltip title={session.userAgent} describeChild>
+                  <Typography variant="body2" tabIndex={0} sx={{width: 'fit-content'}}>
+                    {product}
+                  </Typography>
+                </Tooltip>
+              )}
+              {deviceParts.length === 0 && !product && plain(undefined)}
             </DetailField>
             <DetailField label={t('details.lastActive', 'Last active')}>{dateTime(session.lastActiveAt)}</DetailField>
             <DetailField label={t('details.applications', 'Active applications')}>

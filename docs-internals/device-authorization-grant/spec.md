@@ -1,7 +1,7 @@
 # OAuth 2.0 Device Authorization Grant Specification
 
 - **Status:** Final
-- **Version:** 1.3
+- **Version:** 1.4
 - **Related documents:**
   - [Feature issue #5156](https://github.com/thunder-id/thunderid/issues/5156)
   - [RFC 8628](https://www.rfc-editor.org/info/rfc8628/)
@@ -94,7 +94,7 @@ The browser and device have separate roles. The browser submits `user_code` and 
 
 Flow definitions use the existing flow storage model. `DEVICE_GRANT` is added as a supported flow type. The inbound-client record stores the assigned Device Grant flow ID in `DEVICE_GRANT_FLOW_ID` for applications and agents. Applications expose the assignment through their configuration API; agents expose `deviceGrantFlowId` through the Agent API and declarative configuration. When Device Authorization Grant is enabled, an application or delegated agent must have a valid Device Grant flow assigned. That flow must call the requesting client's configured Authentication flow. Device Authorization Grant is available to agents only in delegated mode.
 
-Device authorization requests are stored in the runtime store rather than in a dedicated configuration-database table. The request record binds the requesting client ID to its OAuth `client_id` and stores the SHA-256 hash of the `device_code`, requested and authorized scopes and permissions, resources, expiry, polling state, lifecycle state, and approval details. On approval it also keeps the approving user's entity ID and, when `device_sso` was authorized, the SSO sessions the callback posted. The assigned flow ID remains on the inbound-client record, not in the request. The plaintext `user_code` is excluded from the serialized record. The runtime store keeps separate indexes for the request ID and normalized user code; each index points to the request key derived from the device-code hash. The user-code index key is an unkeyed SHA-256 hash of the user code after removing hyphens and whitespace and converting it to uppercase. The request ID itself is not hashed.
+Device authorization requests are stored in the runtime store rather than in a dedicated configuration-database table. The request record binds the requesting client ID to its OAuth `client_id` and stores the SHA-256 hash of the `device_code`, requested and authorized scopes and permissions, resources, expiry, polling state, lifecycle state, and approval details. It also keeps the IP and User-Agent of the device authorization request, which the session the login creates records in place of the approving browser's. On approval it also keeps the approving user's entity ID and, when `device_sso` was authorized, the SSO sessions the callback posted. The assigned flow ID remains on the inbound-client record, not in the request. The plaintext `user_code` is excluded from the serialized record. The runtime store keeps separate indexes for the request ID and normalized user code; each index points to the request key derived from the device-code hash. The user-code index key is an unkeyed SHA-256 hash of the user code after removing hyphens and whitespace and converting it to uppercase. The request ID itself is not hashed.
 
 ### API
 
@@ -206,6 +206,7 @@ The page does not look up code status before submission and does not use a Devic
 - **AC2.8:** Given an application or delegated agent has configured its Authentication flow, when the Device Grant flow calls it, then authentication and any consent behavior follow that flow without a separate Device Grant consent requirement.
 - **AC2.9:** Given a request is in `REDEEMING`, when the callback handles a valid signed success, user-denial, or other failure result for that request, then it records the corresponding `APPROVED`, `DENIED`, or `FAILED` outcome.
 - **AC2.10:** Given the Device Grant flow calls the Authentication flow, when the user signs in, then the sign-in is bounded as an Authentication flow sign-in: an application that is not shared signs in to its own organization unit, a shared application's sign-in that decides no organization unit is refused at its assertion with `FET-1124`, and an SSO session is reused only while its user may sign in to the organization unit the sign-in follows.
+- **AC2.11:** Given a device authorization request with a User-Agent and client IP, when the user approves in a browser and the login creates a session, then the session records the device authorization request's User-Agent and IP, not the browser's.
 
 ### R3. Poll and issue tokens once
 
@@ -250,3 +251,4 @@ The page does not look up code status before submission and does not use a Devic
 | 1.1 | 2026-11-05 | Added delegated-agent support. |
 | 1.2 | 2026-11-16 | The Device Code token response returns a device secret for `device_sso`, from the SSO sessions the approval kept. |
 | 1.3 | 2026-11-23 | Device tokens carry configured user attributes and the organization unit chosen during sign-in, and the device sign-in follows the Authentication flow's organization unit boundary ([#6991](https://github.com/thunder-id/thunderid/issues/6991)). |
+| 1.4 | 2026-11-27 | The request keeps the device's IP and User-Agent, and the session the login creates records them instead of the approving browser's. |

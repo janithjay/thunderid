@@ -52,8 +52,16 @@ describe('describeUserAgent', () => {
     expect(describeUserAgent(userAgent)).toEqual(expected);
   });
 
-  it('leaves unrecognized parts undefined', () => {
-    expect(describeUserAgent('curl/8.7.1')).toEqual({browser: undefined, os: undefined});
+  it.each([
+    ['a device', 'SmartTV/2.0', 'SmartTV 2.0'],
+    ['a command-line tool', 'curl/8.7.1', 'curl 8.7.1'],
+    ['a client without a version', 'node', 'node'],
+  ])('names %s that is not a browser by its product', (_name, userAgent, client) => {
+    expect(describeUserAgent(userAgent)).toEqual({client});
+  });
+
+  it('leaves a User-Agent with no product unrecognized', () => {
+    expect(describeUserAgent('(compatible)')).toEqual({});
   });
 
   it('handles a missing User-Agent', () => {

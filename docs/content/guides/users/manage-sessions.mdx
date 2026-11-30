@@ -31,7 +31,9 @@ Sessions are kept where users sign in. So the **Sessions** tabs are in the Conso
 1. Navigate to **Users** in the Console and open the user.
 2. Open the **Sessions** tab.
 
-Each session shows the browser and operating system it was created from and when it was last active. Click a session to see its IP address, the applications using it, when the user signed in, and when it expires.
+Each session shows the browser and operating system it was created from and when it was last active. A session from a client that is not a browser, such as a device that signed in with the device authorization grant, shows the device name and version the client sends, for example `SmartTV 2.0`. Hover over it to see the full User-Agent. Click a session to see its IP address, the applications using it, when the user signed in, and when it expires.
+
+A session from a backchannel authentication (CIBA) or device authorization sign-in shows the client that requested the sign-in, not the device the user approved it on. For CIBA, that client is whatever sent the backchannel authentication request, usually the application's backend. To show the user's own device instead, the application forwards that device's address in `X-Forwarded-For` and its User-Agent, and you list the application's backend under `server.trusted_proxies`.
 
 To see the sessions that signed in to an application, open the application from **Applications** and open its **Sessions** tab. Each session there also names its user. The Admin Console has no **Applications** page, so use the API there.
 
