@@ -4304,6 +4304,62 @@ func (s *ServiceTestSuite) TestInitiateAndExecute_IgnoresConstantInitialInputs()
 	s.NotContains(capturedCtx.UserInputs, "locale")
 }
 
+func (s *ServiceTestSuite) TestInitiateAndExecute_SeedsSharedRuntimeData() {
+	t := s.T()
+	appID := "test-app-constant"
+	graph := s.graphWithConstantInput(providers.FlowTypeAuthentication)
+
+	mockInboundClient := inboundclientmock.NewInboundClientServiceInterfaceMock(t)
+	mockEntityProvider := entityprovidermock.NewEntityProviderInterfaceMock(t)
+	mockFlowProvider := NewFlowProviderMock(t)
+	mockGraphBuilder := NewGraphBuilderInterfaceMock(t)
+	mockCrypto := cryptomock.NewRuntimeCryptoProviderMock(t)
+	mockStore := newFlowStoreInterfaceMock(t)
+	mockEngine := newFlowEngineInterfaceMock(t)
+
+	mockInboundClient.EXPECT().GetInboundClientByEntityID(mock.Anything, appID).Return(
+		&inboundmodel.InboundClient{ID: appID, AuthFlowID: "auth-graph-constant"}, nil)
+	mockEntityProvider.EXPECT().GetEntityProfile(mock.Anything, appID).Return(
+		&providers.Entity{ID: appID, Category: providers.EntityCategoryApp}, nil)
+	mockFlowProvider.EXPECT().GetFlow(mock.Anything, "auth-graph-constant").
+		Return(&providers.CompleteFlowDefinition{ID: "auth-graph-constant"}, nil)
+	mockGraphBuilder.EXPECT().GetGraph(mock.Anything, mock.Anything).Return(graph, nil)
+	mockCrypto.EXPECT().Encrypt(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return([]byte("encrypted"), nil, nil)
+	mockStore.EXPECT().StoreFlowContext(mock.Anything, mock.Anything, mock.Anything).Return(nil)
+
+	var capturedCtx *EngineContext
+	mockEngine.EXPECT().Execute(mock.MatchedBy(func(ctx *EngineContext) bool {
+		capturedCtx = ctx
+		return true
+	})).Return(FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+
+	service := &flowExecService{
+		flowStore:     mockStore,
+		graphBuilder:  mockGraphBuilder,
+		flowProvider:  mockFlowProvider,
+		flowEngine:    mockEngine,
+		actorProvider: actorprovider.Initialize(mockInboundClient, mockEntityProvider, noopAuthnMgr(), nil, nil, nil),
+		transactioner: &stubTransactioner{},
+		cryptoSvc:     mockCrypto,
+		cfg:           testFlowExecCfg,
+	}
+
+	step, svcErr := service.InitiateAndExecute(context.Background(), &FlowInitContext{
+		ApplicationID:     appID,
+		FlowType:          "AUTHENTICATION",
+		SharedRuntimeData: map[string]string{"sharedKey": "sharedValue"},
+	})
+
+	s.Nil(svcErr)
+	s.NotNil(step)
+	s.Require().NotNil(capturedCtx)
+	value, ok := capturedCtx.getSharedRuntimeData("sharedKey")
+	s.True(ok)
+	s.Equal("sharedValue", value)
+	s.NotContains(capturedCtx.RuntimeData, "sharedKey")
+}
+
 // ----- firstPositiveExpiry -----
 
 func (s *ServiceTestSuite) TestFirstPositiveExpiry_PositiveVWins() {

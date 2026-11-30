@@ -146,6 +146,10 @@ type SaveCheckpointInput struct {
 	// ClientInfo is the requesting client's metadata, recorded on a session this save establishes and
 	// used to update the last-active IP of an existing one.
 	ClientInfo ClientInfo
+	// InitiatingClient is the metadata of the client that started a flow another device completes, such
+	// as a CIBA client or a device grant's device. When set, a session this save establishes records it
+	// in place of ClientInfo. An existing session still takes its last-active IP from ClientInfo.
+	InitiatingClient ClientInfo
 }
 
 // CreateDirectInput carries what recording a direct session needs.
@@ -159,7 +163,8 @@ type CreateDirectInput struct {
 	// TokenFamilyID is the token family id (tfid) of the login's grant. It is stored on the participant so
 	// ending the session revokes the grant.
 	TokenFamilyID string
-	// ClientInfo is the requesting client's metadata, recorded on the session.
+	// ClientInfo is the metadata of the client the session belongs to, recorded on the session: the
+	// requesting client, or the client that started a flow another device completed.
 	ClientInfo ClientInfo
 }
 
@@ -1116,7 +1121,11 @@ func (s *service) establishSession(ctx context.Context, in SaveCheckpointInput) 
 		return nil, false, fmt.Errorf("failed to generate session handle: %w", err)
 	}
 
-	newSession := s.newSession(ctx, TypeSSO, sessionID, in.SubjectID, in.FlowID, in.FlowVersion, in.ClientInfo,
+	client := in.ClientInfo
+	if in.InitiatingClient != (ClientInfo{}) {
+		client = in.InitiatingClient
+	}
+	newSession := s.newSession(ctx, TypeSSO, sessionID, in.SubjectID, in.FlowID, in.FlowVersion, client,
 		time.Now().UTC())
 	newSession.FlowExecutionID = in.ExecutionID
 	newSession.HandleID = handle

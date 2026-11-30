@@ -194,18 +194,19 @@ func (e *sessionExecutor) saveCheckpoint(ctx *providers.NodeContext, execResp *p
 
 	ssoIn := session.SSOInputsFrom(ctx.Context)
 	result, err := e.sso.SaveCheckpoint(ctx.Context, session.SaveCheckpointInput{
-		SubjectID:      entityRef.EntityID,
-		FlowID:         ssoIn.FlowID,
-		FlowVersion:    ssoIn.FlowVersion,
-		ExecutionID:    ctx.ExecutionID,
-		HandleHint:     ctx.RuntimeData[common.RuntimeKeySSOSessionHandle],
-		Checkpoint:     checkpoint,
-		AuthUser:       authUserJSON,
-		RuntimeData:    sanitizeSnapshotRuntimeData(ctx.RuntimeData),
-		CompletedSteps: buildCompletedSteps(ctx.ExecutionHistory),
-		AppID:          ctx.Application.ID,
-		TokenFamilyID:  tokenFamilyID,
-		ClientInfo:     session.ClientInfoFrom(ctx.Context),
+		SubjectID:        entityRef.EntityID,
+		FlowID:           ssoIn.FlowID,
+		FlowVersion:      ssoIn.FlowVersion,
+		ExecutionID:      ctx.ExecutionID,
+		HandleHint:       ctx.RuntimeData[common.RuntimeKeySSOSessionHandle],
+		Checkpoint:       checkpoint,
+		AuthUser:         authUserJSON,
+		RuntimeData:      sanitizeSnapshotRuntimeData(ctx.RuntimeData),
+		CompletedSteps:   buildCompletedSteps(ctx.ExecutionHistory),
+		AppID:            ctx.Application.ID,
+		TokenFamilyID:    tokenFamilyID,
+		ClientInfo:       session.ClientInfoFrom(ctx.Context),
+		InitiatingClient: initiatingClient(ctx),
 	})
 	if err != nil {
 		return err
@@ -252,6 +253,16 @@ func (e *sessionExecutor) saveCheckpoint(ctx *providers.NodeContext, execResp *p
 	setHandleOut(execResp, result.Handle, expiresAt)
 	logger.Debug(ctx.Context, "Saved SSO checkpoint", log.String("checkpoint", checkpoint))
 	return nil
+}
+
+// initiatingClient returns the client that started a flow another device completes, such as a CIBA
+// client or a device grant's device, or the zero value when the flow carries none.
+func initiatingClient(ctx *providers.NodeContext) session.ClientInfo {
+	return session.ClientInfo{
+		IP: common.RuntimeDataOrShared(ctx.RuntimeData, ctx.SharedRuntimeData, common.RuntimeKeyInitiatingClientIP),
+		UserAgent: common.RuntimeDataOrShared(ctx.RuntimeData, ctx.SharedRuntimeData,
+			common.RuntimeKeyInitiatingClientUserAgent),
+	}
 }
 
 // generateTokenFamilyID generates the token family id a join offers its participant.
@@ -400,6 +411,10 @@ var requestScopedSnapshotDenyList = map[string]struct{}{
 	common.RuntimeKeyRequestedAuthorizationDetails: {},
 	common.RuntimeKeyConsentedAuthorizationDetails: {},
 	common.RuntimeKeyConsentSessionToken:           {},
+	// The initiating client is the establishing request's client; a replayed copy would record it on a
+	// session another login creates.
+	common.RuntimeKeyInitiatingClientIP:        {},
+	common.RuntimeKeyInitiatingClientUserAgent: {},
 	// applicationId has no shared constant (set as a raw literal in enrichRuntimeData).
 	"applicationId": {},
 	// failureReasonJSON is the engine's pending error for the next prompt in this execution (raw

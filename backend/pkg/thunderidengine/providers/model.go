@@ -34,6 +34,9 @@ type DeviceVerificationResult struct {
 	ResourceServerIdentifier      string
 	RequiredOptionalAttributes    string
 	UserAttributesCacheTTLSeconds int64
+	// ClientIP and ClientUserAgent describe the device that requested authorization.
+	ClientIP        string
+	ClientUserAgent string
 }
 
 // LanguageTranslationsResponse represents all translations for a language, organized by namespace.

@@ -53,6 +53,10 @@ type DeviceAuthRequest struct {
 	LastPolledAt                  time.Time
 	PollInterval                  int64
 	ExpiryTime                    time.Time
+	// ClientIP and ClientUserAgent describe the device that requested authorization, which the session
+	// created on approval records in place of the approving browser.
+	ClientIP        string
+	ClientUserAgent string
 }
 
 // DeviceApproval is what an approving flow assertion records on its Device Grant request. SubjectID is the

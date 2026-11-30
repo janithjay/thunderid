@@ -271,6 +271,57 @@ func (suite *ServiceTestSuite) TestSaveCheckpoint_Establishes() {
 	suite.Equal("203.0.113.10", created.Properties.LastActiveIP, "a new session starts last active from that IP")
 }
 
+func (suite *ServiceTestSuite) TestSaveCheckpoint_EstablishedSessionRecordsTheInitiatingClient() {
+	svc, m := suite.newService()
+	var created *Session
+	m.store.EXPECT().GetByExecutionID(mock.Anything, mock.Anything).RunAndReturn(
+		func(context.Context, string) (*Session, error) { return created, nil })
+	m.store.EXPECT().Create(mock.Anything, mock.Anything).RunAndReturn(
+		func(_ context.Context, s Session) error { created = &s; return nil })
+	runTx(m)
+	m.store.EXPECT().CreateContext(mock.Anything, mock.Anything).Return(nil)
+	m.store.EXPECT().Record(mock.Anything, mock.Anything).Return("", nil)
+
+	in := saveInput()
+	in.InitiatingClient = ClientInfo{IP: "198.51.100.20", UserAgent: "SmartTV/2.0"}
+	_, err := svc.SaveCheckpoint(context.Background(), in)
+	suite.Require().NoError(err)
+
+	suite.Require().NotNil(created)
+	suite.Equal(SessionProperties{UserAgent: "SmartTV/2.0", CreationIP: "198.51.100.20",
+		LastActiveIP: "198.51.100.20"}, created.Properties)
+}
+
+func (suite *ServiceTestSuite) TestSaveCheckpoint_ExistingSessionKeepsTheRequestingClientIP() {
+	svc, m := suite.newService()
+	existing := liveStoreSession()
+	existing.Properties = SessionProperties{
+		UserAgent: "Mozilla/5.0 (iPhone) Safari/17.0", CreationIP: "192.0.2.1", LastActiveIP: "192.0.2.1",
+	}
+	existing.AbsoluteExpiresAt = time.Now().Add(2 * time.Hour).UTC()
+	m.store.EXPECT().GetByHandle(mock.Anything, "handle-abc").Return(existing, nil)
+	runTx(m)
+	m.store.EXPECT().CreateContext(mock.Anything, mock.Anything).Return(nil)
+	m.store.EXPECT().Record(mock.Anything, mock.Anything).Return("", nil)
+	var touched SessionProperties
+	m.store.EXPECT().TouchAuthenticatedAt(mock.Anything, "sess-1", mock.Anything, mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, _ string, _, _ time.Time, properties SessionProperties) error {
+			touched = properties
+			return nil
+		})
+
+	in := saveInput()
+	in.HandleHint = testHandle
+	in.InitiatingClient = ClientInfo{IP: "198.51.100.20", UserAgent: "SmartTV/2.0"}
+	_, err := svc.SaveCheckpoint(context.Background(), in)
+	suite.Require().NoError(err)
+
+	m.store.AssertNotCalled(suite.T(), "Create", mock.Anything, mock.Anything)
+	suite.Equal(SessionProperties{UserAgent: "Mozilla/5.0 (iPhone) Safari/17.0", CreationIP: "192.0.2.1",
+		LastActiveIP: "203.0.113.10"}, touched,
+		"the session belongs to the browser holding its handle, so the initiating client is not recorded on it")
+}
+
 func (suite *ServiceTestSuite) TestSaveCheckpoint_AttachesToExisting() {
 	svc, m := suite.newService()
 	existing := liveStoreSession()

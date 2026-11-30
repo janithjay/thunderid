@@ -1489,6 +1489,9 @@ func (s *flowExecService) InitiateAndExecute(ctx context.Context,
 	engineCtx.TraceID = sysContext.GetTraceID(ctx)
 	engineCtx.SetInitiatorRequest(initContext.InitiatorRequest)
 	prepareContext(engineCtx, "", initContext.InitialInputs)
+	for key, value := range initContext.SharedRuntimeData {
+		engineCtx.setSharedRuntimeData(key, value)
+	}
 
 	flowStep, flowErr := s.flowEngine.Execute(engineCtx)
 	if flowErr != nil {

@@ -48,12 +48,56 @@ describe('describeUserAgent', () => {
     ],
     ['the iOS SDK', 'ThunderID-iOS/1.4.0 (iOS 15.8; iPhone 7)', {device: 'iPhone 7', os: 'iOS', app: true}],
     ['a mobile SDK without a device', 'ThunderID-iOS/1.4.0 (iOS 15.8)', {device: undefined, os: 'iOS', app: true}],
+    [
+      'an iOS in-app browser as Safari',
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+      {browser: 'Safari', os: 'iOS'},
+    ],
+    [
+      'an Android in-app browser as Chrome',
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.39 Mobile Safari/537.36',
+      {browser: 'Chrome', os: 'Android'},
+    ],
+    [
+      'an iOS or macOS app without the SDK',
+      'Quickstart/3 CFNetwork/3860.600.12 Darwin/27.0.0',
+      {client: 'Quickstart', platform: 'Apple'},
+    ],
+    [
+      'an Apple app whose name has a space',
+      'My%20App/1 CFNetwork/1568.100.1 Darwin/24.0.0',
+      {client: 'My App', platform: 'Apple'},
+    ],
+    [
+      'an Android app without the SDK',
+      'Dalvik/2.1.0 (Linux; U; Android 14; Pixel 8 Build/AP2A.240805.005)',
+      {device: 'Pixel 8', os: 'Android', app: true},
+    ],
+    [
+      'an Android app on the emulator',
+      'Dalvik/2.1.0 (Linux; U; Android 17; sdk_gphone16k_arm64 Build/CP31.260623.012)',
+      {device: 'sdk_gphone16k_arm64', os: 'Android', app: true},
+    ],
+    [
+      'an Android app on a build with no Build tag',
+      'Dalvik/2.1.0 (Linux; U; Android 13; SM-S918B)',
+      {device: 'SM-S918B', os: 'Android', app: true},
+    ],
   ])('recognizes %s', (_name, userAgent, expected) => {
     expect(describeUserAgent(userAgent)).toEqual(expected);
   });
 
-  it('leaves unrecognized parts undefined', () => {
-    expect(describeUserAgent('curl/8.7.1')).toEqual({browser: undefined, os: undefined});
+  it.each([
+    ['a device', 'SmartTV/2.0', 'SmartTV 2.0'],
+    ['a command-line tool', 'curl/8.7.1', 'curl 8.7.1'],
+    ['a client without a version', 'node', 'node'],
+    ['a client whose name has a space', 'My%20Tool/1.0', 'My Tool 1.0'],
+  ])('names %s that is not a browser by its product', (_name, userAgent, client) => {
+    expect(describeUserAgent(userAgent)).toEqual({client});
+  });
+
+  it('leaves a User-Agent with no product unrecognized', () => {
+    expect(describeUserAgent('(compatible)')).toEqual({});
   });
 
   it('handles a missing User-Agent', () => {

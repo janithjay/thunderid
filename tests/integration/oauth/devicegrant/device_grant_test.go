@@ -712,11 +712,22 @@ func (ts *DeviceGrantTestSuite) deviceAuthorize(scope string) (int, deviceAuthor
 func (ts *DeviceGrantTestSuite) deviceAuthorizeAs(
 	scope, clientID, clientSecret string,
 ) (int, deviceAuthorizationResponse, http.Header) {
+	return ts.deviceAuthorizeFrom(scope, clientID, clientSecret, "")
+}
+
+// deviceAuthorizeFrom sends a device authorization request with the given User-Agent, or the HTTP client's
+// own when it is empty.
+func (ts *DeviceGrantTestSuite) deviceAuthorizeFrom(
+	scope, clientID, clientSecret, userAgent string,
+) (int, deviceAuthorizationResponse, http.Header) {
 	form := url.Values{"scope": []string{scope}}
 	req, err := http.NewRequest(http.MethodPost, testutils.TestServerURL+deviceAuthorizeEndpoint,
 		strings.NewReader(form.Encode()))
 	ts.Require().NoError(err)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if userAgent != "" {
+		req.Header.Set("User-Agent", userAgent)
+	}
 	req.SetBasicAuth(clientID, clientSecret)
 
 	resp, err := ts.client.Do(req)

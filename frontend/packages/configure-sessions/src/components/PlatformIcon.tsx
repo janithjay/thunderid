@@ -26,6 +26,7 @@ const BROWSER_LOGOS: Record<string, Logo> = {
   Safari: SafariIcon,
 };
 const OS_LOGOS: Record<string, Logo> = {
+  Apple: AppleIcon,
   macOS: AppleIcon,
   iOS: AppleIcon,
   Android: AndroidIcon,

@@ -65,6 +65,13 @@ func (e *deviceCodeExecutor) Execute(ctx *providers.NodeContext) (*providers.Exe
 		flowcommon.RuntimeKeyResourceServerIdentifier:   verified.ResourceServerIdentifier,
 		flowcommon.RuntimeKeyRequiredOptionalAttributes: verified.RequiredOptionalAttributes,
 	}
+	// The user approves in a browser, so the session the flow creates records the device instead.
+	if verified.ClientIP != "" {
+		sharedRuntimeData[flowcommon.RuntimeKeyInitiatingClientIP] = verified.ClientIP
+	}
+	if verified.ClientUserAgent != "" {
+		sharedRuntimeData[flowcommon.RuntimeKeyInitiatingClientUserAgent] = verified.ClientUserAgent
+	}
 	if verified.UserAttributesCacheTTLSeconds > 0 {
 		sharedRuntimeData[flowcommon.RuntimeKeyUserAttributesCacheTTLSeconds] = strconv.FormatInt(
 			verified.UserAttributesCacheTTLSeconds, 10)

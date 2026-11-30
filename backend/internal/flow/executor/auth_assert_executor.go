@@ -409,8 +409,17 @@ func (a *authAssertExecutor) recordDirectSession(ctx *providers.NodeContext, ent
 		FlowVersion:   flowIn.FlowVersion,
 		AppID:         ctx.Application.ID,
 		TokenFamilyID: binding.tokenFamilyID,
-		ClientInfo:    session.ClientInfoFrom(ctx.Context),
+		ClientInfo:    directSessionClient(ctx),
 	})
+}
+
+// directSessionClient returns the client a direct session records: the client that started the flow
+// when another device completed it, otherwise the requesting client.
+func directSessionClient(ctx *providers.NodeContext) session.ClientInfo {
+	if client := initiatingClient(ctx); client != (session.ClientInfo{}) {
+		return client
+	}
+	return session.ClientInfoFrom(ctx.Context)
 }
 
 // generateAuthAssertion generates the authentication assertion token for the resolved subject.

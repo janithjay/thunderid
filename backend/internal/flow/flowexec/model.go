@@ -421,12 +421,13 @@ type FlowRequest struct {
 
 // FlowInitContext represents the context for initiating a new flow with runtime data
 type FlowInitContext struct {
-	ApplicationID    string
-	FlowType         string
-	RuntimeData      map[string]string
-	InitialInputs    map[string]string
-	ExpirySeconds    int64
-	InitiatorRequest *providers.InitiatorRequest
+	ApplicationID string
+	FlowType      string
+	RuntimeData   map[string]string
+	SharedRuntimeData map[string]string
+	InitialInputs     map[string]string
+	ExpirySeconds     int64
+	InitiatorRequest  *providers.InitiatorRequest
 }
 
 // FlowContextDB represents the database row for a flow context.

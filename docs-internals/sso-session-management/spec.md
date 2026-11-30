@@ -1,7 +1,7 @@
 # SSO Session Management Specification
 
 - **Status:** Draft
-- **Version:** 0.5
+- **Version:** 0.6
 - **Related documents:** [Feature issue #3400: Self-service and admin session management](https://github.com/thunder-id/thunderid/issues/3400), [Design discussion #4130: Session visibility](https://github.com/thunder-id/thunderid/discussions/4130), [Revised design: session visibility and revocation](https://github.com/thunder-id/thunderid/discussions/4130#discussioncomment-18580774), [Client IP design](https://github.com/thunder-id/thunderid/discussions/4130#discussioncomment-18771408), [Design discussion #6322: Session tracking, token lifecycle and session management](https://github.com/thunder-id/thunderid/discussions/6322), [OIDC back-channel logout specification](../back-channel-logout/spec.md)
 
 ## Summary
@@ -86,6 +86,16 @@ The session reads the IP only from the request metadata, never from `RemoteAddr`
 ### Session metadata
 
 The session step builds a `ClientInfo` from the request metadata, so every path that reaches it records the same values, the flow execution endpoint and a `prompt=none` authorization request alike. Invalid UTF-8 is dropped from the User-Agent, and it is cut to its first 512 characters. A direct session reads the same request metadata when it is recorded, so it carries the same properties.
+
+A CIBA or device grant login is completed on a different device from the client the tokens are issued to, so the request that creates the session is the approving device's. These grants record the client instead:
+
+- The CIBA backchannel authentication request and the device authorization request read the client's IP and User-Agent from their own request metadata, cleaned the same way.
+- CIBA puts them in the flow's shared runtime data when it starts the flow. The device grant stores them on the device authorization request, and the user-code step copies them into the flow's shared runtime data. Shared runtime data reaches every frame, so a session created inside a called flow records them too.
+- A session the flow creates, SSO or direct, records that client as its `userAgent`, `creationIp` and `lastActiveIp`. A value the client's request did not carry is not stored, and a session falls back to the completing request only when neither was carried.
+- An SSO session that already existed belongs to the browser holding its handle, so reusing it or authenticating again inside it takes the last-active IP from the completing request, as for any other login.
+- The client values are left out of a checkpoint's snapshot, so a later login that reuses the session records its own client.
+
+For CIBA, the client is whatever sends the backchannel authentication request, usually the relying party's backend rather than the consumption device. To record the consumption device, the relying party forwards its address in `X-Forwarded-For` and its User-Agent, and is listed under `server.trusted_proxies` so the forwarded address is read.
 
 | Property | Written |
 |---|---|
@@ -210,7 +220,7 @@ The `configure-sessions` package provides a Sessions panel, shown as a tab on th
 
 - The edit pages show the tab only when the host app passes the panel, so it appears only where sessions exist. The Console of a standalone server shows it on both pages, and the Admin Console on the user page, since it has no application pages. The Control Plane console shows no Sessions tab.
 - The application page shows the tab whatever its grant types. An application users don't sign in to has no sessions, so its tab says there are none, and editing the grant types doesn't hide it before they are saved.
-- Each session shows the browser, operating system and device described from its User-Agent, its last-active IP, when it was last active, and its applications. The User-Agent the mobile SDKs send is recognized as a native app.
+- Each session shows the browser, operating system and device described from its User-Agent, its last-active IP, when it was last active, and its applications. The User-Agent the mobile SDKs send is recognized as a native app, and so is the `Dalvik/…` User-Agent Android sends for an app that sets none, named by the device model before ` Build/`. The `<App>/<build> CFNetwork/… Darwin/…` User-Agent an iOS or macOS app sends without the SDK names neither the device nor the operating system, so it is shown under **Device** as the app with the Apple icon. An in-app browser is shown as its platform's browser: Chrome on Android, Safari on iOS. A client that is not a browser has no browser badge on its icon. A User-Agent that names no known browser, operating system or mobile SDK, such as a device grant device's or a CIBA client's, is shown under **Device** as the name and version of its first product token (`SmartTV/2.0` as `SmartTV 2.0`), with the full User-Agent in a tooltip.
 - The creation IP is shown as well when it differs from the last-active IP. On an application's panel, a user whose name can't be resolved is shown by their user id.
 - The list is re-read every 30 seconds, because use moves a session's last activity. It stops after a `403`, which a retry won't change.
 - A revocation asks for confirmation first, and the list refreshes after it.
@@ -243,6 +253,9 @@ The key is also exposed through the Helm chart as `configuration.server.trustedP
 - **AC1.1:** Given a client with a User-Agent, when a login flow creates an SSO session, then `PROPERTIES` holds that `userAgent`, and `creationIp` and `lastActiveIp` equal the resolved client IP.
 - **AC1.2:** Given a User-Agent longer than 512 characters, when a session is created, then the recorded value is its first 512 characters and is valid UTF-8.
 - **AC1.3:** Given a request with no User-Agent and no client IP, when a session is created, then `PROPERTIES` is `NULL`.
+- **AC1.4:** Given a CIBA backchannel authentication request with a User-Agent and client IP, when the user approves on another device and the flow creates an SSO or direct session, then `PROPERTIES` holds the backchannel request's `userAgent`, and `creationIp` and `lastActiveIp` equal its client IP.
+- **AC1.5:** Given a device authorization request with a User-Agent and client IP, when the user enters the code in a browser and the flow creates an SSO or direct session, then `PROPERTIES` holds the device authorization request's `userAgent`, and `creationIp` and `lastActiveIp` equal its client IP.
+- **AC1.6:** Given a CIBA or device grant login that reuses an existing SSO session, or authenticates again inside it, then the session's `userAgent` and `creationIp` are unchanged and `lastActiveIp` is the IP of the request that completes the flow.
 
 ### R2. Keep the last-active IP on the user's own sign-ins
 
@@ -376,3 +389,4 @@ The key is also exposed through the Helm chart as `configuration.server.trustedP
 | 0.3 | 2026-11-24 | Session listing by organization unit: `org:session:view` and `org:session:delete`, with only `system` reaching every unit, the self-service listing confined to the unit its own participant was recorded under, the participant's `ouId`, `userDisplayName` in place of `userName`, display names resolved for users and agents, only SSO sessions listed, the management API made part of the session service, with its routes registered in `Initialize`, the `?appId=` listing under an organization unit and the `session` capability made explicit. |
 | 0.4 | 2026-11-26 | The application page shows the Sessions tab whatever its grant types, and the Console re-reads the list every 30 seconds until a `403`. |
 | 0.5 | 2026-11-26 | Direct sessions are listed with SSO sessions, each with its `type`, a token from a direct session's sign-in finds its own session, except a CIBA or device grant token until #7072, and a direct session is revoked the same way. |
+| 0.6 | 2026-11-27 | A session a CIBA or device grant login creates records the client that sent the backchannel or device authorization request, not the approving device. |

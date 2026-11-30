@@ -28,6 +28,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/flowexec"
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
 	"github.com/thunder-id/thunderid/internal/system/config"
+	sysContext "github.com/thunder-id/thunderid/internal/system/context"
 	httpservice "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/jose/jwt"
 	"github.com/thunder-id/thunderid/tests/mocks/authnprovider/managermock"
@@ -225,6 +226,48 @@ func (suite *CIBAServiceTestSuite) TestInitiate_AuthReqIDInjectedIntoRuntimeData
 
 	suite.Nil(cibaErr)
 	suite.Equal(capturedAuthReqID, resp.AuthReqID)
+}
+
+func (suite *CIBAServiceTestSuite) TestInitiate_ClientInjectedIntoSharedRuntimeData() {
+	var initContext *flowexec.FlowInitContext
+	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
+		func(initCtx *flowexec.FlowInitContext) bool {
+			initContext = initCtx
+			return true
+		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+	suite.expectStoreAddSuccess()
+	ctx := sysContext.WithRequestMetadata(context.Background(),
+		sysContext.RequestMetadata{ClientIP: "198.51.100.20", UserAgent: "PointOfSale/3.1"})
+
+	_, cibaErr := suite.service.InitiateBackchannelAuth(ctx, &BackchannelAuthRequest{
+		LoginHint: "alice",
+		Scope:     "openid",
+	}, suite.oauthApp)
+
+	suite.Nil(cibaErr)
+	suite.Equal(map[string]string{
+		flowcm.RuntimeKeyInitiatingClientIP:        "198.51.100.20",
+		flowcm.RuntimeKeyInitiatingClientUserAgent: "PointOfSale/3.1",
+	}, initContext.SharedRuntimeData, "a flow the authentication flow calls reads the client too")
+	suite.NotContains(initContext.RuntimeData, flowcm.RuntimeKeyInitiatingClientIP)
+}
+
+func (suite *CIBAServiceTestSuite) TestInitiate_NoClientWithoutRequestMetadata() {
+	var initContext *flowexec.FlowInitContext
+	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
+		func(initCtx *flowexec.FlowInitContext) bool {
+			initContext = initCtx
+			return true
+		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+	suite.expectStoreAddSuccess()
+
+	_, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
+		LoginHint: "alice",
+		Scope:     "openid",
+	}, suite.oauthApp)
+
+	suite.Nil(cibaErr)
+	suite.Empty(initContext.SharedRuntimeData)
 }
 
 func (suite *CIBAServiceTestSuite) TestInitiate_LoginHintInInitialInputs() {

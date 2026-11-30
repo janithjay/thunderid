@@ -265,6 +265,40 @@ describe('SessionsPanel', () => {
     expect(screen.getByRole('button', {name: /^Console on iOS/})).toBeInTheDocument();
   });
 
+  it('names an Android app that sends no SDK User-Agent by its device', () => {
+    withSessions([{...session, userAgent: 'Dalvik/2.1.0 (Linux; U; Android 14; Pixel 8 Build/AP2A.240805.005)'}]);
+
+    render(<SessionsPanel filter={{userId: 'user-1'}} />);
+    fireEvent.click(screen.getByRole('button', {name: /^Pixel 8/}));
+
+    expect(screen.getByText('Device')).toBeInTheDocument();
+    expect(screen.getByText('Android')).toBeInTheDocument();
+    expect(screen.queryByText('OS and browser')).not.toBeInTheDocument();
+  });
+
+  it('names an Apple app that sends no SDK User-Agent by the app', () => {
+    withSessions([{...session, userAgent: 'Quickstart/3 CFNetwork/3860.600.12 Darwin/27.0.0'}]);
+
+    render(<SessionsPanel filter={{userId: 'user-1'}} />);
+    fireEvent.click(screen.getByRole('button', {name: /^Console/}));
+
+    expect(screen.getByText('Device')).toBeInTheDocument();
+    expect(screen.getByText('Quickstart')).toBeInTheDocument();
+    expect(screen.queryByText('Not recorded')).not.toBeInTheDocument();
+  });
+
+  it('names a client that is not a browser as a device by its product', () => {
+    withSessions([{...session, userAgent: 'SmartTV/2.0'}]);
+
+    render(<SessionsPanel filter={{userId: 'user-1'}} />);
+    fireEvent.click(screen.getByRole('button', {name: /^Console/}));
+
+    expect(screen.getByText('Device')).toBeInTheDocument();
+    expect(screen.getByText('SmartTV 2.0')).toBeInTheDocument();
+    expect(screen.queryByText('OS and browser')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not recorded')).not.toBeInTheDocument();
+  });
+
   it('says what was not recorded about a session', () => {
     withSessions([
       {...session, userAgent: undefined, lastActiveIp: undefined, creationIp: undefined, participants: []},
