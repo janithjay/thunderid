@@ -868,7 +868,7 @@ function Prepare-Cp-Backend-For-Packaging {
 
     $binary_name = "${BINARY_NAME}-cp"
     if ($GO_OS -eq "windows") {
-        $binary_name = "${BINARY_NAME}-cp.exe"
+        $binary_name = "${binary_name}.exe"
     }
 
     $package_folder = Join-Path $DIST_DIR $CP_PRODUCT_FOLDER
@@ -1271,13 +1271,13 @@ function Package-Quickstart {
 
     if ($GO_OS -eq "windows") {
         Write-Host "Including orchestration scripts (setup.ps1, start.ps1)..."
-        Copy-Item -Path (Join-Path $QUICKSTART_DIR "setup.ps1"), (Join-Path $QUICKSTART_DIR "start.ps1") -Destination $quickstart_dir -Force
-        Copy-Item -Path (Join-Path $QUICKSTART_DIR "bootstrap.ps1") -Destination (Join-Path $quickstart_dir "quickstart-bootstrap.ps1") -Force
+        Copy-Item -Path (Join-Path $script:QUICKSTART_DIR "setup.ps1"), (Join-Path $script:QUICKSTART_DIR "start.ps1") -Destination $quickstart_dir -Force
+        Copy-Item -Path (Join-Path $script:QUICKSTART_DIR "bootstrap.ps1") -Destination (Join-Path $quickstart_dir "quickstart-bootstrap.ps1") -Force
     }
     else {
         Write-Host "Including orchestration scripts (setup.sh, start.sh)..."
-        Copy-Item -Path (Join-Path $QUICKSTART_DIR "setup.sh"), (Join-Path $QUICKSTART_DIR "start.sh") -Destination $quickstart_dir -Force
-        Copy-Item -Path (Join-Path $QUICKSTART_DIR "bootstrap.sh") -Destination (Join-Path $quickstart_dir "quickstart-bootstrap.sh") -Force
+        Copy-Item -Path (Join-Path $script:QUICKSTART_DIR "setup.sh"), (Join-Path $script:QUICKSTART_DIR "start.sh") -Destination $quickstart_dir -Force
+        Copy-Item -Path (Join-Path $script:QUICKSTART_DIR "bootstrap.sh") -Destination (Join-Path $quickstart_dir "quickstart-bootstrap.sh") -Force
     }
     Copy-Item -Path $VERSION_FILE -Destination $quickstart_dir -Force
 
